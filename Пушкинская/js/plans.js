@@ -7,7 +7,7 @@ import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back
   partTop, BACK_W } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
-import { BAR_ITEMS, BAR_H, BAR_GAP, EQ_FRONT, COUNTER } from './bar.js';
+import { BAR_ITEMS, BAR_LEN, BAR_GAP, EQ_FRONT, COUNTER } from './bar.js';
 
 /* щит и ввод коммуникаций на плане нужного этажа */
 function engS(floor, fs){
@@ -119,16 +119,20 @@ function barS(fs, detail){
   for (const it of BAR_ITEMS) {
     s += rectS(it.x0, it.y0, it.x1, it.y1, 'eq');
     const cx = (it.x0 + it.x1) / 2, w = it.x1 - it.x0;
-    if (it.id === 'О1') {           // чаша мойки
-      const bw = Math.min(45, w - 30), bd = it.depth - 16, bx = it.x0 + (w - bw) / 2 + 6, by = it.y0 + 6;
-      s += rectS(bx, by, bx + bw, by + bd, 'thin') + `<circle class="thin" cx="${r1(bx + bw/2)}" cy="${r1(-(by + bd/2))}" r="2.5"/>`;
+    let ty0 = it.y0;                // низ места под подписи
+    if (it.sink) {                  // чаша у передней кромки, со стороны бариста
+      const bw = Math.min(29, w - 10), bd = Math.min(34, it.depth - 20), bx = cx - bw/2, by = it.y0 + 6;
+      s += rectS(bx, by, bx + bw, by + bd, 'thin') + `<circle class="thin" cx="${r1(cx)}" cy="${r1(-(by + bd/2))}" r="2.5"/>`;
+      ty0 = by + bd;
     }
-    if (!detail) { s += textS(it.id === 'О1' ? it.x0 + 13 : cx, it.y0 + 14, it.id, 'lbl in', fs*.75); continue; }
-    const f2 = fs*.72, lines = wrapWords(it.name, Math.floor((w - 4) / (f2*.62)));
-    if (it.note) lines.push(it.note);
-    const rows = [[it.id, 'lbl', fs*.85], ...lines.map(l => [l, 'sub', f2]), [`${cm(it.length)}×${cm(it.depth)}`, 'dt', f2]];
-    const lh = fs*.95, top = (it.y0 + it.y1) / 2 + (rows.length - 1) * lh / 2;
-    rows.forEach(([t, cls, f], i) => { s += textS(it.id === 'О1' ? it.x0 + 13 : cx, top - i*lh, t, cls + ' in', f); });
+    if (!detail) { s += textS(cx, it.y1 - 12, it.id, 'lbl in', fs*.75); continue; }
+    const lines = wrapWords(it.name, Math.floor((w - 4) / (fs*.72*.62)));
+    const size = `${dec(it.length)}×${dec(it.depth)}`, hh = `h ${dec(it.h)}`;
+    const maxLen = Math.max(...lines.map(l => l.length), size.length, hh.length);
+    const f2 = Math.min(fs*.72, (w - 3) / (maxLen * .62));
+    const rows = [[it.id, 'lbl', fs*.85], ...lines.map(l => [l, 'sub', f2]), [size, 'dt', f2], [hh, 'dt', f2]];
+    const lh = fs*.95, top = (ty0 + it.y1) / 2 + (rows.length - 1) * lh / 2;
+    rows.forEach(([t, cls, f], i) => { s += textS(cx, top - i*lh, t, cls + ' in', f); });
   }
   const c = COUNTER;
   s += rectS(c.x0, c.y0, c.x1, c.y1, 'eqc');
@@ -140,25 +144,36 @@ function barS(fs, detail){
 /* Схема барной зоны: вид сверху крупно, вход снизу */
 export function planBar(){
   const fs = 9, sp = buildSpec(), c = COUNTER;
-  const minX = -70, maxX = W1 + 66, minY = c.y0 - 72, maxY = L1 + 86;
+  const over = BAR_GAP < 0;
+  const minX = -70, maxX = W1 + 66, minY = c.y0 - 72, maxY = L1 + (over ? 112 : 86);
   let b = gridS(minX, maxX, minY, maxY, 50);
   b += polyS(F1, 'fl');
   sp.s1.forEach(w => { b += wallPolys(w); });
   b += wallPolys(sp.part);
   // лестница над головой: край нижнего марша и край верхнего марша
   b += plineS([[SW, Y_CUT], [SW, FLIGHT_Y], [W1, FLIGHT_Y]], 'dash');
-  b += textS((SW + W1)/2 + 20, (FLIGHT_Y + EQ_FRONT)/2, `над головой верхний марш, низ ${U_LOW}–${U_HIGH}`, 'sub', fs*.72);
+  b += textS((SW + W1)/2 - 30, (FLIGHT_Y + EQ_FRONT)/2, `над головой марш, низ ${U_LOW}–${U_HIGH}`, 'sub', fs*.72);
+  if (over) b += textS(W1 - 3, (FLIGHT_Y + EQ_FRONT)/2, `длиннее стены на ${dec(-BAR_GAP)}`, 'dt q', fs*.72, { anchor:'end' });
   b += textS(SW/2, c.y1 + 32, 'под маршем', 'sub', fs*.7) + textS(SW/2, c.y1 + 23, `низ ${cm(soffitAt(c.y0))}–${cm(soffitAt(FLIGHT_Y))}`, 'sub', fs*.7);
-  b += engS(1, fs);
   b += barS(fs, true);
+  // электрощит поверх оборудования: в плане видно, над чем он висит
+  for (const p of ELEC_POINTS) if (p.floor === 1 && p.type === 'panel') {
+    const d = p.d || 15, py0 = p.y - p.w/2, py1 = p.y + p.w/2;
+    const sink = BAR_ITEMS.find(i => i.sink && i.x0 < p.x + d && i.x1 > p.x && i.y0 < py1 && i.y1 > py0);
+    b += rectS(p.x, py0, p.x + d, py1, 'ink');
+    b += textS(p.x + 2, py0 - fs*.9, sink ? `${p.id} над мойкой!` : p.id, sink ? 'dt q' : 'lbl', fs*.85, { anchor:'start' });
+  }
   // цепочка размеров вдоль задней стены и общий размер
-  const chain = [...BAR_ITEMS.map(i => [i.x0, i.x1, cm(i.length)]), ...(BAR_GAP > 0.5 ? [[BAR_ITEMS.at(-1).x1, BACK_W, dec(BAR_GAP)]] : [])];
+  const chain = [...BAR_ITEMS.map(i => [i.x0, i.x1, dec(i.length)]), ...(BAR_GAP > 0.5 ? [[BAR_ITEMS.at(-1).x1, BACK_W, dec(BAR_GAP)]] : [])];
   for (const [x0, x1, lab] of chain) b += dimS(x0, back1(x0), x1, back1(x1), 44, lab, fs*.9);
-  b += dimS(0, L1, BACK_W, R1, 68, dec(BACK_W), fs*.9);
-  // глубины: мойка — слева за стеной, остальное — справа за стеной
+  if (over) {
+    b += dimS(0, L1, BAR_LEN, back1(BAR_LEN), 68, `оборудование ${dec(BAR_LEN)}`, fs*.9, true);
+    b += dimS(0, L1, BACK_W, R1, 92, `стена ${dec(BACK_W)}`, fs*.9);
+  } else b += dimS(0, L1, BACK_W, R1, 68, dec(BACK_W), fs*.9);
+  // глубины: первая позиция — слева за стеной, последняя — справа за стеной
   const s1 = BAR_ITEMS[0], sl = BAR_ITEMS.at(-1);
-  b += dimS(0, s1.y0, 0, s1.y1, 44, cm(s1.depth), fs*.9);
-  b += dimS(BACK_W, sl.y0, BACK_W, sl.y1, -44, cm(sl.depth), fs*.9);
+  b += dimS(0, s1.y0, 0, s1.y1, 44, dec(s1.depth), fs*.9);
+  b += dimS(BACK_W, sl.y0, BACK_W, sl.y1, -44, dec(sl.depth), fs*.9);
   // проход бариста, стойка, проход справа
   const xa = (c.x1 + W1) / 2;
   b += dimS(xa, c.y1, xa, EQ_FRONT, 0, `${cm(c.aisle)}`, fs*.9);
@@ -191,8 +206,8 @@ export function planF1(){
   }
   b += dimS(CLOSET_X + CLOSET_T, Y_CUT, CLOSET_X + CLOSET_T, back1(CLOSET_X), 30, `проход ${cm(back1(CLOSET_X) - Y_CUT)}`, fs*.85);
   b += textS(CLOSET_X/2, (WIND_Y + Y_CUT)/2 + 2, 'кладовка', 'sub', fs*.8, { rot:-90 });
-  b += engS(1, fs);
   b += barS(fs, false);
+  b += engS(1, fs);
   b += dimS(0, WIND_Y + 14, CLOSET_X, WIND_Y + 14, 0, cm(CLOSET_X), fs) + dimS(CLOSET_X, WIND_Y + 14, CLOSET_X + CLOSET_T, WIND_Y + 14, -14, cm(CLOSET_T), fs*.8);
   b += textS(cx, FLIGHT_Y*0.635, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, FLIGHT_Y*0.635-20, `${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
   b += textS(cx, FLIGHT_Y+27, `бар · верхний марш, под ним ${U_LOW}–${U_HIGH}`, 'sub', fs*.85);

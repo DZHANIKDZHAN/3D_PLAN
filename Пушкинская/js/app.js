@@ -13,8 +13,7 @@ import { EYE, SPOTS, tryMove } from './walk-zones.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { planF1, planF2, sectionA, sectionB, planBar } from './plans.js';
-import { BAR_ITEMS, BAR_H, BAR_GAP, COUNTER } from './bar.js';
-import { barLine } from '../data/oborudovanie.js';
+import { BAR_ITEMS, BAR_LEN, BAR_GAP, COUNTER } from './bar.js';
 
 const $ = id => document.getElementById(id);
 const S = 0.01;   // см → м для 3D
@@ -728,12 +727,14 @@ function renderPlans(){
 /* список оборудования под схемой бара — из data/oborudovanie.js и data/mebel.js */
 function renderBarList(){
   const dec = v => String(Math.round(v * 10) / 10).replace('.', ',');
-  const rows = BAR_ITEMS.map(i => `<li><b>${i.id}</b> ${i.name}${i.note ? ` ${i.note}` : ''} — ${i.length} × ${i.depth}, высота ${BAR_H}</li>`);
-  rows.push(`<li><b>Зазор</b> до правой стены — ${dec(BAR_GAP)}</li>`);
+  const rows = BAR_ITEMS.map(i => `<li><b>${i.id}</b> ${i.name}${i.model ? ` ${i.model}` : ''} — ${dec(i.length)} × ${dec(i.depth)}, высота ${dec(i.h)}`
+    + `${i.note ? `. ${i.note[0].toUpperCase()}${i.note.slice(1)}` : ''}${i.model ? '' : ' <span class="est">модель не выбрана</span>'}</li>`);
+  rows.push(BAR_GAP >= 0
+    ? `<li><b>Зазор</b> до правой стены — ${dec(BAR_GAP)}</li>`
+    : `<li><b>Не помещается:</b> оборудование ${dec(BAR_LEN)}, а стена ${dec(BAR_LEN + BAR_GAP)} — лишние ${dec(-BAR_GAP)} <span class="est">решить</span></li>`);
   rows.push(`<li><b>Проход бариста</b> — ${COUNTER.aisle} от оборудования до стойки</li>`);
   rows.push(`<li><b>Барная стойка</b> — ${COUNTER.length} × ${COUNTER.depth}, высота ${COUNTER.height}, от левой стены ${COUNTER.fromLeft} <span class="est">оценка</span></li>`);
   $('bar-list').innerHTML = rows.join('');
-  $('bar-mat').textContent = `${barLine.material}, столешницы на высоте ${BAR_H} см`;
 }
 
 /* ================= ползунки оценок ================= */
