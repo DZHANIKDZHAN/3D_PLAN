@@ -9,11 +9,11 @@ import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOO
   UP_N, D2, LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, partTop, windPoly, W2, LEN2, DEPTH2, STORE_X, STORE_Y, RAIL_X,
   slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
   BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt } from './geometry.js';
-import { EYE, SPOTS, tryMove } from './walk-zones.js';
+import { EYE, SPOTS, tryMove, CATS, hiddenCats } from './walk-zones.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from './plans.js';
-import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST } from './bar.js';
+import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST, TABLES1, TOP_ITEMS, LOAD1 } from './bar.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
@@ -127,7 +127,7 @@ const mat = {
 const EDGE = 0x39424a;
 const edgeStatic = new THREE.LineBasicMaterial({ color:EDGE, transparent:true, opacity:.45 });
 
-let bld = null, g1 = null, g2 = null, ghost = null, gi1 = null, gi2 = null;
+let bld = null, g1 = null, g2 = null, ghost = null, gi1 = null, gi2 = null, giCats = {};
 let shell = [], measurables = [], people = [];
 
 function shapeFor(w){
@@ -347,8 +347,8 @@ function buildScene(){
 
   /* ---- мебель, оборудование, сантехника, шторы (interior3d.js, данные — data/) ---- */
   const inter = buildInterior();
-  gi1 = inter.g1; gi2 = inter.g2; g1.add(gi1); g2.add(gi2);
-  for (const l of inter.labels) label(l.text, l.pos, l.floor === 2 ? gi2 : gi1, l.cls || '');
+  gi1 = inter.g1; gi2 = inter.g2; giCats = inter.cats; g1.add(gi1); g2.add(gi2);
+  for (const l of inter.labels) label(l.text, l.pos, l.cat ? giCats[l.cat][l.floor === 2 ? 1 : 0] : (l.floor === 2 ? gi2 : gi1), l.cls || '');
 
   /* ---- соседнее помещение под залом ---- */
   const gb = box(W1+T, LEN2+T, -T, DEPTH2+T, 0, H1-SLAB-1, mat.ghost, ghost, { edges:false });
@@ -387,10 +387,25 @@ function applyToggles(){
   if (!bld) return;
   g2.visible = $('t-floor2').checked;
   ghost.visible = $('t-ghost').checked;
-  if (gi1) gi1.visible = gi2.visible = $('t-furn').checked;
+  for (const c of CATS) for (const g of giCats[c.id] || []) g.visible = !hiddenCats.has(c.id);
   labelRenderer.domElement.style.display = $('t-labels').checked ? '' : 'none';
 }
-['t-floor2','t-ghost','t-labels','t-furn'].forEach(id => $(id).addEventListener('change', applyToggles));
+['t-floor2','t-ghost','t-labels'].forEach(id => $(id).addEventListener('change', applyToggles));
+
+/* кнопки групп мебели и оборудования: показать / убрать (только на экране, до перезагрузки) */
+function renderCats(){
+  const box = $('cats');
+  box.replaceChildren();
+  const mk = (text, cls, fn, pressed) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.className = cls;
+    if (pressed !== undefined) { b.setAttribute('aria-pressed', String(pressed)); b.classList.toggle('on', pressed); }
+    b.addEventListener('click', fn); box.append(b); return b;
+  };
+  for (const c of CATS) mk(c.name, 'cat', () => { if (hiddenCats.has(c.id)) hiddenCats.delete(c.id); else hiddenCats.add(c.id); renderCats(); applyToggles(); }, !hiddenCats.has(c.id));
+  mk('Показать всё', 'cat all', () => { hiddenCats.clear(); renderCats(); applyToggles(); });
+  mk('Убрать всё', 'cat all', () => { CATS.forEach(c => hiddenCats.add(c.id)); renderCats(); applyToggles(); });
+}
+renderCats();
 
 /* ---- срез: прячем части оболочки, чья наружная сторона смотрит на камеру ---- */
 const tmp = new THREE.Vector3();
@@ -767,6 +782,13 @@ function renderBarList(){
   rows.push(`<li><b>Гостевой бар</b> — ${g.length} от правой стены. ${g.top.finish[0].toUpperCase()}${g.top.finish.slice(1)}, глубина ${g.top.depth}; ${g.body.finish}, глубина ${g.body.depth}. Высота ${g.height}${est('оценка')}</li>`);
   rows.push(`<li><b>Витрина</b> ${v.model}, встраиваемая — ${dec(v.length)} × ${dec(v.depth)}, высота ${v.h}${est('уточняется')}</li>`);
   rows.push(`<li><b>На столешнице</b> справа налево: ${g.zones.map(z => z.name.toLowerCase()).join(', ')}${est('места примерные')}</li>`);
+  for (const t of TABLES1) rows.push(`<li><b>${t.id}</b> ${t.name} — ${t.w} × ${t.d}, высота ${t.h}${t.note ? `. ${t.note[0].toUpperCase()}${t.note.slice(1)}` : ''}</li>`);
+  for (const c of TOP_ITEMS) {
+    const on = c.support ? (c.support.name || '').toLowerCase() : '?';
+    const conn = [c.power ? `${dec(c.power)} кВт${c.voltage === 380 ? ', 380 В' : ''}` : '', c.water ? 'вода' : '', c.drain ? 'слив' : ''].filter(Boolean).join(', ');
+    rows.push(`<li><b>${c.id}</b> ${c.name} — на ${c.on} (${on}), ${c.w} × ${c.d}${conn ? ` · ${conn}` : ''}</li>`);
+  }
+  rows.push(`<li><b>Итого 1 этаж:</b> ${dec(LOAD1.kw)} кВт${LOAD1.v380.length ? `, 380 В — ${LOAD1.v380.join(', ').toLowerCase()}` : ''}; воды — ${LOAD1.water} точек, слива — ${LOAD1.drain}${est('сверить с выделенной мощностью')}</li>`);
   const sc = g.screen;
   rows.push(`<li><b>LED-экран</b> на фасаде под кассой — ${sc.cols}×${sc.rows} модуля ${sc.module.w}×${sc.module.h}, всего ${sc.w}×${sc.h}${est('положение примерное')}</li>`);
   if (g.passLeft < 60) rows.push(`<li><b>Проход за стойку</b> слева, между стойкой и лестницей, — всего ${cm(g.passLeft)}${est('решить')}</li>`);

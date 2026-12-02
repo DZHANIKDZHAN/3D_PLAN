@@ -5,7 +5,8 @@
    rot — поворот против часовой, как в data/mebel.js: при rot 0 задняя сторона смотрит на фасад. */
 import * as THREE from 'three';
 import { H1, back2, STORE_X, P, ceilAt, winXabs } from './geometry.js';
-import { BAR_ITEMS, GUEST } from './bar.js';
+import { BAR_ITEMS, GUEST, TABLES1, TOP_ITEMS } from './bar.js';
+import { CATS, furnCat } from './walk-zones.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
@@ -139,14 +140,78 @@ function wasteCab(g, w, d, h, m){             // тумба: сверху нок
     lbox(g, -w / 4, w / 4, y1 - 6, y1 - 3.5, -d / 2 - 1, -d / 2 + 0.2, m.steelDark);
   }
 }
-function iceMaker(g, w, d, h, m){             // Brema: корпус нержавейка, чёрная дверца бункера, решётка внизу, опоры
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lcyl(g, 2.2, 0, 11, sx * (w / 2 - 5), sz * (d / 2 - 6), m.steel, 12);
-  lbox(g, -w / 2, w / 2, 11, h, -d / 2, d / 2, m.steel);
+function iceMaker(g, w, d, h, m){             // Brema: корпус 68,7 на опорах до общей высоты h, чёрная дверца бункера, решётка
+  const lg = Math.max(11, h - 68.7);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lcyl(g, 2.2, 0, lg, sx * (w / 2 - 5), sz * (d / 2 - 6), m.steel, 12);
+  lbox(g, -w / 2, w / 2, lg, h, -d / 2, d / 2, m.steel);
   lbox(g, -w / 2 + 2.5, w / 2 - 2.5, h - 25, h - 2, -d / 2 - 0.6, -d / 2 + 0.2, m.black);
   lbox(g, -w / 2 + 2.5, w / 2 - 2.5, h - 31, h - 25.5, -d / 2 - 0.4, -d / 2 + 0.2, m.board);
-  lbox(g, -w / 2 + 3, 2, 14, 36, -d / 2 - 0.4, -d / 2 + 0.2, m.black);
-  lbox(g, w / 2 - 12, w / 2 - 6, 24, 31, -d / 2 - 0.5, -d / 2 + 0.2, m.black);
+  lbox(g, -w / 2 + 3, 2, lg + 3, lg + 25, -d / 2 - 0.4, -d / 2 + 0.2, m.black);
+  lbox(g, w / 2 - 12, w / 2 - 6, lg + 13, lg + 20, -d / 2 - 0.5, -d / 2 + 0.2, m.black);
 }
+
+/* ---------- оборудование на столешницах (типовые формы, размеры — из конструктора владельца) ---------- */
+function coffeeMachine(g, w, d, h, m){        // профессиональная, 2 группы: холдеры, паровые трубки, поддон, чашки сверху
+  lbox(g, -w / 2, w / 2, 0, 4, -d / 2, d / 2, m.steel);
+  lbox(g, -w / 2 + 6, w / 2 - 6, 4, 5, -d / 2 + 1, -d / 2 + 13, m.black);
+  lbox(g, -w / 2 + 4, w / 2 - 4, 4, h, -d / 2 + 13, d / 2, m.black);
+  for (const sx of [-1, 1]) lbox(g, sx > 0 ? w / 2 - 4 : -w / 2, sx > 0 ? w / 2 : -w / 2 + 4, 0, h, -d / 2, d / 2, m.steel);
+  lbox(g, -w / 2 + 4, w / 2 - 4, h - 17, h, -d / 2, -d / 2 + 13, m.steel);
+  for (const gx of [-w / 4 + 4, w / 4 - 4]) {
+    lcyl(g, 4.5, h - 26, h - 17, gx, -d / 2 + 6, m.steel, 18);
+    lbeam(g, [gx, h - 27, -d / 2 + 6], [gx, h - 29, -d / 2 - 12], 3, 3, m.black);
+  }
+  for (const sx of [-1, 1]) lbeam(g, [sx * (w / 2 - 9), h - 18, -d / 2 + 4], [sx * (w / 2 - 11), 10, -d / 2 + 1], 1.2, 1.2, m.steel);
+  lbox(g, -7, 7, h - 13, h - 7, -d / 2 - 0.4, -d / 2, m.kioskScreen);
+  lbox(g, -w / 2 + 5, w / 2 - 5, h, h + 2, -d / 2 + 15, d / 2 - 4, m.steelDark);
+  for (let i = 0; i < 6; i++) lcyl(g, 3.5, h + 2, h + 8, -w / 2 + 12 + i * (w - 24) / 5, 0, m.white, 14);
+}
+function grinder(g, w, d, h, m){              // кофемолка: корпус, носик, вилка под холдер, бункер-конус
+  lbox(g, -w / 2, w / 2, 0, h * .6, -d / 2 + 8, d / 2, m.black);
+  lbox(g, -w / 2, w / 2, 0, 3, -d / 2, d / 2, m.black);
+  lbox(g, -3, 3, h * .32, h * .45, -d / 2 + 3, -d / 2 + 8, m.steel);
+  lbox(g, -6, 6, 14, 16, -d / 2 + 2, -d / 2 + 8, m.steel);
+  const hop = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(w, d) * .45, Math.min(w, d) * .22, h * .4, 20), m.glass);
+  hop.position.set(0, h * .8, 4); g.add(hop);
+  lcyl(g, Math.min(w, d) * .46, h - 1, h, 0, 4, m.black, 20);
+}
+function blender(g, w, d, h, m){
+  lbox(g, -w / 2 + 2, w / 2 - 2, 0, 14, -d / 2 + 2, d / 2 - 2, m.black);
+  const jar = new THREE.Mesh(new THREE.CylinderGeometry(8, 6.5, h - 18, 18), m.glass);
+  jar.position.set(0, 14 + (h - 18) / 2, 0); g.add(jar);
+  lcyl(g, 8.3, h - 4, h, 0, 0, m.black, 18);
+}
+function rinser(g, w, d, h, m){               // ринзер для питчеров: стальная чаша с решёткой
+  lcyl(g, Math.min(w, d) / 2 - 1, 0, 3, 0, 0, m.steel, 22);
+  lcyl(g, Math.min(w, d) / 2 - 3, 3, 3.3, 0, 0, m.black, 22);
+  lcyl(g, 1, 3, 6, 0, 0, m.steel, 10);
+}
+function boiler(g, w, d, h, m){               // кипятильник: корпус, крышка, кран, поддон
+  lbox(g, -w / 2, w / 2, 0, h - 3, -d / 2 + 5, d / 2, m.steel);
+  lbox(g, -w / 2, w / 2, h - 3, h, -d / 2 + 5, d / 2, m.black);
+  lbox(g, -2, 2, 12, 17, -d / 2, -d / 2 + 5, m.black);
+  lbox(g, -w / 2 + 2, w / 2 - 2, 0, 2, -d / 2, -d / 2 + 5, m.steelDark);
+}
+function grill(g, w, d, h, m){                // контактный гриль: две плиты и ручка
+  lbox(g, -w / 2, w / 2, 0, h * .4, -d / 2, d / 2, m.black);
+  lbox(g, -w / 2, w / 2, h * .45, h, -d / 2, d / 2, m.steel);
+  lbox(g, -w / 2 + 3, w / 2 - 3, h - 5, h - 2, -d / 2 - 5, -d / 2, m.black);
+}
+function sealer(g, w, d, h, m){               // запайка стаканов и банок: ниша, держатель, рулон плёнки
+  lbox(g, -w / 2, w / 2, 0, 4, -d / 2, d / 2, m.white);
+  lbox(g, -w / 2, w / 2, 4, h, -d / 2 + 13, d / 2, m.white);
+  lbox(g, -w / 2, w / 2, 24, h - 8, -d / 2, -d / 2 + 13, m.white);
+  lcyl(g, 5, 4, 5, 0, -d / 2 + 7, m.black, 18);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, w - 4, 18), m.cream);
+  roll.rotation.z = Math.PI / 2; roll.position.set(0, h - 3, d / 4); g.add(roll);
+}
+function workTable(g, w, d, h, m){            // рабочий стол из нержавейки с полкой
+  lbox(g, -w / 2, w / 2, h - 4, h, -d / 2, d / 2, m.steel);
+  lbox(g, -w / 2 + 3, w / 2 - 3, 14, 16, -d / 2 + 3, d / 2 - 3, m.steel);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lbox(g, sx * (w / 2 - 3) - 2, sx * (w / 2 - 3) + 2, 0, h - 4, sz * (d / 2 - 3) - 2, sz * (d / 2 - 3) + 2, m.steel);
+}
+const TOP_BUILD = [[/Кофемашина/, coffeeMachine], [/Кофемолка/, grinder], [/Блендер/, blender], [/Ринзер/, rinser],
+  [/Бойлер/, boiler], [/Гриль/, grill], [/запайк/i, sealer]];
 
 /* ---------- гостевой бар (в координатах плана) ---------- */
 function guestBar(gp, m){
@@ -264,23 +329,32 @@ function curtain(gp, x, ya, yb, m){
 
 /* ---------- сборка ---------- */
 export function buildInterior(){
-  const m = mats(), g1 = new THREE.Group(), g2 = new THREE.Group(), labels = [];
+  const m = mats(), g1 = new THREE.Group(), g2 = new THREE.Group(), labels = [], cats = {};
+  for (const c of CATS) { cats[c.id] = [new THREE.Group(), new THREE.Group()]; g1.add(cats[c.id][0]); g2.add(cats[c.id][1]); }
+  const C1 = id => cats[id][0], C2 = id => cats[id][1];
   // 1 этаж: линия бара у задней стены (задняя сторона к стене — rot 180)
   for (const it of BAR_ITEMS) {
-    const t = placed(g1, (it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, 0, 180), w = it.x1 - it.x0, d = it.depth;
+    const t = placed(C1('bar'), (it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, 0, 180), w = it.x1 - it.x0, d = it.depth;
     if (it.sink) sinkStand(t, w, d, it.h, m);
     else if (/Холодильный/.test(it.name)) fridgeTable(t, w, d, it.h, m);
     else if (/Льдогенератор/.test(it.name)) iceMaker(t, w, d, it.h, m);
     else wasteCab(t, w, d, it.h, m);
   }
-  guestBar(g1, m);
-  labels.push({ floor: 1, text: 'Гостевой бар', pos: [(GUEST.x0 + GUEST.vit.x0) / 2, GUEST.yTop - 20, GUEST.height + 45] });
-  labels.push({ floor: 1, text: 'Витрина', pos: [(GUEST.vit.x0 + GUEST.vit.x1) / 2, GUEST.vit.y0, GUEST.vit.h + 25], cls: 'soft' });
+  for (const t of TABLES1) workTable(placed(C1('work'), t.x, t.y, 0, t.rot), t.w, t.d, t.h, m);
+  for (const c of TOP_ITEMS) {
+    const q = (c.rot || 0) % 180 === 0, lw = q ? c.w : c.d, ld = q ? c.d : c.w;
+    const build = TOP_BUILD.find(([re]) => re.test(c.name));
+    const t = placed(C1('top'), c.x, c.y, c.z0, c.rot);
+    if (build) build[1](t, lw, ld, c.h, m); else lbox(t, -lw / 2, lw / 2, 0, c.h, -ld / 2, ld / 2, m.steel);
+  }
+  guestBar(C1('guest'), m);
+  labels.push({ floor: 1, cat: 'guest', text: 'Гостевой бар', pos: [(GUEST.x0 + GUEST.vit.x0) / 2, GUEST.yTop - 20, GUEST.height + 45] });
+  labels.push({ floor: 1, cat: 'guest', text: 'Витрина', pos: [(GUEST.vit.x0 + GUEST.vit.x1) / 2, GUEST.vit.y0, GUEST.vit.h + 25], cls: 'soft' });
 
   // 2 этаж: мебель
   for (const f of FURNITURE) {
-    if (f.floor !== 2) continue;
-    const t = placed(g2, f.x, f.y, FLOOR2, f.rot);
+    if (f.floor !== 2) continue;   // 1 этаж — рабочие столы, выше
+    const t = placed(C2(furnCat(f)), f.x, f.y, FLOOR2, f.rot);
     if (f.type === 'sofa' || f.type === 'armchair') seatBlock(t, f.w, f.d, f.h || 72, m);
     else if (f.type === 'chair') chair(t, f.w, f.d, f.h || 80, m);
     else if (f.type === 'shelf') rack(t, f.w, f.d, 200, m);
@@ -288,24 +362,24 @@ export function buildInterior(){
     else if (f.type === 'table') smallTable(t, f.w, f.d, /колёс/.test(f.name) ? 35 : 55, m, /колёс/.test(f.name));
   }
   for (const e of EQUIPMENT) if (e.floor === 2) {
-    kiosk(placed(g2, e.x, e.y, FLOOR2, 270), e.d, e.w, m);
-    labels.push({ floor: 2, text: 'Киоск самообслуживания', pos: [e.x, e.y, H1 + 185], cls: 'soft' });
+    kiosk(placed(C2('other'), e.x, e.y, FLOOR2, 270), e.d, e.w, m);
+    labels.push({ floor: 2, cat: 'other', text: 'Киоск самообслуживания', pos: [e.x, e.y, H1 + 185], cls: 'soft' });
   }
   for (const f of FIXTURES) if (f.floor === 2) {
-    if (f.type === 'wc') wc(placed(g2, f.x, f.y, FLOOR2, 90), m);
-    if (f.type === 'washbasin') basin(placed(g2, f.x, f.y, FLOOR2, 180), f.w, f.d, m);
+    if (f.type === 'wc') wc(placed(C2('other'), f.x, f.y, FLOOR2, 90), m);
+    if (f.type === 'washbasin') basin(placed(C2('other'), f.x, f.y, FLOOR2, 180), f.w, f.d, m);
   }
   // подушка в круглом окне: плоская полка там, где проём шире 84 см
   { const wx = winXabs(), r = P.winD / 2, zs = H1 + P.winC - r + 19;
-    pbox(g2, wx - 42, wx + 42, -27, -2, zs, zs + 8, m.cushion); }
+    pbox(C2('soft'), wx - 42, wx + 42, -27, -2, zs, zs + 8, m.cushion); }
   // шторы: два полотна встык у двери склада
   for (const c of CURTAINS) if (c.floor === 2) {
     const y1 = typeof c.y1 === 'number' ? c.y1 : back2(c.x), x = c.x - c.gap;
     const dr = NEW_DOORS.find(d => d.id === c.splitAt), ys = dr ? dr.from + dr.width / 2 : (c.y0 + y1) / 2;
-    curtain(g2, x, c.y0 + 1, ys - 0.5, m); curtain(g2, x, ys + 0.5, y1 - 1, m);
+    curtain(C2('curtain'), x, c.y0 + 1, ys - 0.5, m); curtain(C2('curtain'), x, ys + 0.5, y1 - 1, m);
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.2 * S, (y1 - c.y0) * S, 10), m.black);
-    rod.rotation.x = Math.PI / 2; rod.position.set(x * S, (H1 + ceilAt((c.y0 + y1) / 2) - 3) * S, -(c.y0 + y1) / 2 * S); g2.add(rod);
-    labels.push({ floor: 2, text: 'Шторы · за ними склад', pos: [x - 20, ys, H1 + 215], cls: 'soft' });
+    rod.rotation.x = Math.PI / 2; rod.position.set(x * S, (H1 + ceilAt((c.y0 + y1) / 2) - 3) * S, -(c.y0 + y1) / 2 * S); C2('curtain').add(rod);
+    labels.push({ floor: 2, cat: 'curtain', text: 'Шторы · за ними склад', pos: [x - 20, ys, H1 + 215], cls: 'soft' });
   }
-  return { g1, g2, labels };
+  return { g1, g2, labels, cats };
 }

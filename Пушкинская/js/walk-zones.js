@@ -40,17 +40,31 @@ export const ZONES = [
   { name:'склад',             x0:STORE_X+STORE_T+20, x1:LEN2-20, y0:20, y1:STORE_Y-STORE_T-20, h:() => H1 },
 ];
 
-/* препятствия: прямоугольники в плане, floor 1 или 2 */
-const box = (floor, f) => { const q = (f.rot || 0) % 180 === 0, w = q ? f.w : f.d, d = q ? f.d : f.w; return { floor, x0:f.x-w/2, x1:f.x+w/2, y0:f.y-d/2, y1:f.y+d/2 }; };
-export const OBSTACLES = [
-  ...BAR_ITEMS.map(i => ({ floor:1, x0:i.x0, x1:i.x1, y0:i.y0, y1:i.y1 })),
-  { floor:1, x0:GUEST.x0, x1:GUEST.vit.x0, y0:GUEST.yTop, y1:GUEST.yBack },
-  { floor:1, x0:GUEST.vit.x0, x1:GUEST.vit.x1, y0:GUEST.vit.y0, y1:GUEST.vit.y1 },
-  ...furniture.filter(f => f.floor === 2).map(f => box(2, f)),
-  ...equipment.filter(e => e.floor === 2).map(e => box(2, e)),
-  ...fixtures.filter(f => f.floor === 2 && f.w).map(f => box(2, f)),
+/* Группы для кнопок «показать / убрать» на сайте. Скрытая группа в прогулке не мешает ходить. */
+export const CATS = [
+  { id:'bar',     name:'Оборудование бара' },
+  { id:'top',     name:'Техника на столах' },
+  { id:'work',    name:'Рабочие столы' },
+  { id:'guest',   name:'Гостевой бар' },
+  { id:'soft',    name:'Диваны и кресла' },
+  { id:'tables',  name:'Столы и стулья' },
+  { id:'curtain', name:'Шторы' },
+  { id:'other',   name:'Склад, санузел, киоск' },
 ];
-export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor &&
+export const furnCat = f => f.floor === 1 ? 'work' : (f.type === 'sofa' || f.type === 'armchair') ? 'soft' : f.type === 'shelf' ? 'other' : 'tables';
+export const hiddenCats = new Set();
+
+/* препятствия: прямоугольники в плане, floor 1 или 2 */
+const box = (floor, f, cat) => { const q = (f.rot || 0) % 180 === 0, w = q ? f.w : f.d, d = q ? f.d : f.w; return { floor, cat, x0:f.x-w/2, x1:f.x+w/2, y0:f.y-d/2, y1:f.y+d/2 }; };
+export const OBSTACLES = [
+  ...BAR_ITEMS.map(i => ({ floor:1, cat:'bar', x0:i.x0, x1:i.x1, y0:i.y0, y1:i.y1 })),
+  { floor:1, cat:'guest', x0:GUEST.x0, x1:GUEST.vit.x0, y0:GUEST.yTop, y1:GUEST.yBack },
+  { floor:1, cat:'guest', x0:GUEST.vit.x0, x1:GUEST.vit.x1, y0:GUEST.vit.y0, y1:GUEST.vit.y1 },
+  ...furniture.map(f => box(f.floor, f, furnCat(f))),
+  ...equipment.filter(e => e.floor === 2).map(e => box(2, e, 'other')),
+  ...fixtures.filter(f => f.floor === 2 && f.w).map(f => box(2, f, 'other')),
+];
+export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor && !hiddenCats.has(o.cat) &&
   x > o.x0 - BODY && x < o.x1 + BODY && y > o.y0 - BODY && y < o.y1 + BODY);
 
 export const SPOTS = {

@@ -42,6 +42,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .seg button{font:500 13px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
 .seg button:hover{border-color:var(--accent)}
 .seg button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.seg.cats{display:flex;flex-wrap:wrap;gap:6px}
+.seg.cats button.cat:not(.on):not(.all){color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.seg.cats button.all{background:transparent;border-style:dashed}
 .checks{display:flex;flex-wrap:wrap;gap:4px 14px}
 .checks label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none}
 .checks input{accent-color:var(--accent);width:15px;height:15px;margin:0}
@@ -189,3 +192,4 @@ body{margin:0}
 .bar-list{margin:10px 0 4px}
 .bar-list b{font-weight:600}
 .bar-list .est{font:500 12px var(--f-mono);color:var(--warn);background:var(--warn-soft);padding:0 6px;border-radius:5px}
+.plan .teq{fill:var(--panel);fill-opacity:.9;stroke:var(--accent);stroke-width:1;stroke-dasharray:3 2;vector-effect:non-scaling-stroke}

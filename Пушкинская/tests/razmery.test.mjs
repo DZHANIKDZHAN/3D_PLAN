@@ -76,6 +76,19 @@ for (let i = 0; i < f2.length; i++) for (let j = i + 1; j < f2.length; j++) {
   ok(a.x1 <= c.x0 || c.x1 <= a.x0 || a.y1 <= c.y0 || c.y1 <= a.y0, `${a.n} и ${c.n} стоят друг на друге`);
 }
 
+// оборудование на столешницах стоит на своей опоре; рабочие столы 1 этажа не налезают на бар и стойку
+for (const c of B.TOP_ITEMS) {
+  const sp = c.support;
+  ok(sp, `${c.id} ${c.name}: не найдено, на чём стоит (${c.on})`);
+  if (sp) { const sx0 = sp.x0 ?? sp.x - sp.w/2, sx1 = sp.x1 ?? sp.x + sp.w/2, sy0 = sp.y0 ?? sp.y - sp.d/2, sy1 = sp.y1 ?? sp.y + sp.d/2;
+    ok(c.x0 >= sx0 - 1 && c.x1 <= sx1 + 1 && c.y0 >= sy0 - 1 && c.y1 <= sy1 + 1, `${c.id} ${c.name}: свисает со столешницы ${c.on}`); }
+}
+const busy1 = [...B.BAR_ITEMS.map(i => ({ n: i.id, x0: i.x0, x1: i.x1, y0: i.y0, y1: i.y1 })),
+  { n: 'стойка', x0: B.GUEST.x0, x1: B.GUEST.x1, y0: B.GUEST.yTop, y1: B.GUEST.vit.y1 }];
+for (const t of B.TABLES1) for (const o of busy1)
+  ok(t.x + t.w/2 <= o.x0 || o.x1 <= t.x - t.w/2 || t.y + t.d/2 <= o.y0 || o.y1 <= t.y - t.d/2, `${t.id} налезает на ${o.n}`);
+console.log(`Нагрузка 1 этажа: ${B.LOAD1.kw} кВт; 380 В: ${B.LOAD1.v380.join(', ') || 'нет'}; вода ${B.LOAD1.water}, слив ${B.LOAD1.drain}`);
+
 for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }

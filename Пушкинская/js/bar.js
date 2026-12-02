@@ -1,8 +1,8 @@
 /* Барная зона: положения оборудования у стены и гостевого бара, рассчитанные из data/oborudovanie.js
    и data/mebel.js. Без 3D — используется планами, тестами и (позже) 3D-моделью. */
 import { back1, BACK_W, W1, R1, SW } from './geometry.js';
-import { barLine } from '../data/oborudovanie.js';
-import { guestBar } from '../data/mebel.js';
+import { barLine, counterTop } from '../data/oborudovanie.js';
+import { guestBar, furniture } from '../data/mebel.js';
 
 let x = 0;
 export const BAR_ITEMS = barLine.items.map(it => {
@@ -41,3 +41,21 @@ export const GUEST = (() => {
     passLeft: x0 - SW };                                     // свободно между левым концом стойки и лестницей
 })();
 export const EQ_FRONT = GUEST.front;                        // передняя кромка оборудования напротив стойки
+
+/* рабочие столы 1 этажа и оборудование на столешницах: z0 — высота столешницы, на которой стоит */
+export const TABLES1 = furniture.filter(f => f.floor === 1);
+const supportOf = id => BAR_ITEMS.find(i => i.id === id) || TABLES1.find(t => t.id === id);
+export const TOP_ITEMS = counterTop.map(c => {
+  const s = supportOf(c.on);
+  return { ...c, support: s || null, z0: s ? s.h : 86, x0: c.x - c.w / 2, x1: c.x + c.w / 2, y0: c.y - c.d / 2, y1: c.y + c.d / 2 };
+});
+/* итог по 1 этажу: мощность, напряжение 380, точки воды и слива */
+export const LOAD1 = (() => {
+  const all = [...barLine.items, ...counterTop, { power: guestBar.vitrine.power || 0, voltage: guestBar.vitrine.voltage }];
+  return {
+    kw: Math.round(all.reduce((s, i) => s + (i.power || 0), 0) * 100) / 100,
+    v380: all.filter(i => i.voltage === 380 && i.power).map(i => i.name),
+    water: all.filter(i => i.water || i.sink).length,
+    drain: all.filter(i => i.drain || i.sink).length,
+  };
+})();

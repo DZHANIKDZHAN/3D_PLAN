@@ -10,7 +10,7 @@ import { fixtures as FIXTURES, pipes as PIPES } from '../data/santehnika.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS, curtains as CURTAINS } from '../data/otdelka.js';
-import { BAR_ITEMS, BAR_LEN, BAR_GAP, EQ_FRONT, GUEST, frontOf } from './bar.js';
+import { BAR_ITEMS, BAR_LEN, BAR_GAP, EQ_FRONT, GUEST, frontOf, TABLES1, TOP_ITEMS } from './bar.js';
 
 /* щит и ввод коммуникаций на плане нужного этажа */
 function engS(floor, fs){
@@ -129,6 +129,7 @@ function barS(fs, detail){
       ty0 = by + bd;
     }
     if (!detail) { s += textS(cx, it.y1 - 12, it.id, 'lbl in', fs*.75); continue; }
+    if (TOP_ITEMS.some(c => c.on === it.id)) { s += textS(it.x0 + 2, it.y0 + fs*.55, it.id, 'lbl in', fs*.7, { anchor:'start' }); continue; }
     const lines = wrapWords(it.name, Math.floor((w - 4) / (fs*.72*.62)));
     const size = `${dec(it.length)}×${dec(it.depth)}`, hh = `h ${dec(it.h)}`;
     const maxLen = Math.max(...lines.map(l => l.length), size.length, hh.length);
@@ -136,6 +137,19 @@ function barS(fs, detail){
     const rows = [[it.id, 'lbl', fs*.85], ...lines.map(l => [l, 'sub', f2]), [size, 'dt', f2], [hh, 'dt', f2]];
     const lh = fs*.95, top = (ty0 + it.y1) / 2 + (rows.length - 1) * lh / 2;
     rows.forEach(([t, cls, f], i) => { s += textS(cx, top - i*lh, t, cls + ' in', f); });
+  }
+  for (const t of TABLES1) {
+    s += rectS(t.x - t.w/2, t.y - t.d/2, t.x + t.w/2, t.y + t.d/2, 'eq');
+    if (detail) s += textS(t.x - t.w/2 + 2, t.y - t.d/2 + fs*.55, `${t.id} стол ${t.w}×${t.d}`, 'sub in', fs*.62, { anchor:'start' });
+  }
+  for (const c of TOP_ITEMS) {
+    s += rectS(c.x0, c.y0, c.x1, c.y1, 'teq');
+    const nm = c.name.split(/[ ,]/)[0].toLowerCase().replace('аппарат', 'запайка'), w = c.x1 - c.x0, h = c.y1 - c.y0;
+    const tall = h > w * 1.4, avail = (tall ? h : w) - 2;
+    const f = Math.min(fs*.68, avail / (nm.length * .62)), rot = tall ? -90 : 0;
+    const kw = detail && c.power ? `${dec(c.power)} кВт` : '';
+    s += textS(c.x, c.y + (kw && !tall ? f*.55 : 0), nm, 'lbl in', f, { rot });
+    if (kw) s += tall ? textS(c.x + f*1.05, c.y, kw, 'dt in', f*.85, { rot }) : textS(c.x, c.y - f*.6, kw, 'dt in', f*.85);
   }
   return s + guestS(fs, detail);
 }
@@ -177,7 +191,7 @@ function guestS(fs, detail){
 export function planBar(){
   const fs = 9, sp = buildSpec(), g = GUEST, v = g.vit;
   const over = BAR_GAP < 0;
-  const minX = -70, maxX = W1 + 66, minY = g.yTop - 88, maxY = L1 + (over ? 112 : 86);
+  const minX = -82, maxX = W1 + 66, minY = g.yTop - 88, maxY = L1 + (over ? 112 : 86);
   let b = gridS(minX, maxX, minY, maxY, 50);
   b += polyS(F1, 'fl');
   sp.s1.forEach(w => { b += wallPolys(w); });
@@ -193,7 +207,7 @@ export function planBar(){
     const d = p.d || 15, py0 = p.y - p.w/2, py1 = p.y + p.w/2;
     const sink = BAR_ITEMS.find(i => i.sink && i.x0 < p.x + d && i.x1 > p.x && i.y0 < py1 && i.y1 > py0);
     b += rectS(p.x, py0, p.x + d, py1, 'ink');
-    b += textS(p.x + 2, py0 - fs*.9, sink ? `${p.id} над мойкой!` : p.id, sink ? 'dt q' : 'lbl', fs*.85, { anchor:'start' });
+    b += textS(p.x - 5, (py0 + py1) / 2, sink ? `${p.id} над мойкой!` : p.id, sink ? 'dt q' : 'lbl', fs*.8, { anchor:'end' });
   }
   // цепочка размеров вдоль задней стены и общий размер
   const chain = [...BAR_ITEMS.map(i => [i.x0, i.x1, dec(i.length)]), ...(BAR_GAP > 0.5 ? [[BAR_ITEMS.at(-1).x1, BACK_W, dec(BAR_GAP)]] : [])];
