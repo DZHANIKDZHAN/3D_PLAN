@@ -1,0 +1,82 @@
+/* Альбом A3. Лист — «бумага»: белый в обеих темах, чтобы на экране было как при печати.
+   Рамка: поле 20 мм слева, 5 мм с остальных сторон; основная надпись 185 × 55 мм справа внизу. */
+.album{max-width:1640px;margin:0 auto;padding:16px}
+.ahead{margin:0 0 16px}
+.ahead h1{margin:0;font:700 clamp(22px,4vw,30px)/1.15 Manrope,var(--f-body)}
+.actions{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
+.btn{font:500 14px var(--f-body);color:var(--bg);background:var(--ink);border:1px solid var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.cnt{font:500 13px var(--f-mono);color:var(--muted)}
+.tocw summary{cursor:pointer;font-weight:600}
+.tocw ol{margin:8px 0 0;padding-left:22px;columns:2 320px;font-size:14px}
+.tocw a{color:var(--accent)}
+
+/* лист: размеры в мм; на экране — масштаб --k (ставит docs.js) */
+.a3wrap{--k:1;width:calc(420mm * var(--k));height:calc(297mm * var(--k));margin:0 auto 18px;cursor:zoom-in;overflow:hidden}
+.a3wrap.zoom{width:100%;height:auto;overflow-x:auto;cursor:zoom-out}
+.a3wrap.zoom .a3{transform:none}
+.a3{
+  --ink:#111; --muted:#4a525a; --line:#c9cfd3; --floor:#fff; --panel:#fff; --wall:#2a2f33; --void:#eef1f2;
+  --stair:#f4e9ea; --stair-line:#8c3a44; --dim:#1d4f6a; --accent:#1d5f7a; --accent-soft:#e3eef3; --warn:#a85a00; --warn-soft:#f8eedf;
+  position:relative;width:420mm;height:297mm;background:#fff;color:#111;transform:scale(var(--k));transform-origin:0 0;
+  box-shadow:0 1px 4px rgb(0 0 0 / .25);font-family:var(--f-body);color-scheme:light;overflow:hidden}
+.frame{position:absolute;left:20mm;top:5mm;right:5mm;bottom:5mm;border:.7mm solid #111}
+.side{position:absolute;left:8mm;bottom:5mm;line-height:0}
+.tb3{position:absolute;right:5mm;bottom:5mm;line-height:0}
+.disc{position:absolute;right:6mm;bottom:61mm;width:183mm;font-size:2.3mm;line-height:1.3;color:#444;text-align:right}
+.fmt{position:absolute;right:6mm;bottom:.8mm;font-size:2.4mm;color:#333}
+.body{position:absolute;left:25mm;top:10mm;width:385mm;height:277mm}
+.blk{position:absolute}
+.fig svg{display:block;max-width:none}
+.ftitle{font:600 3.6mm/1.2 var(--f-body);margin:0 0 2mm;text-decoration:underline;text-underline-offset:.8mm}
+.ftitle span{font-weight:400;text-decoration:none;display:inline-block;margin-left:3mm}
+.a3 h3{font:600 3.6mm/1.2 var(--f-body);margin:0 0 2mm}
+.a3 h4{font:600 3.3mm/1.2 var(--f-body);margin:0 0 1.5mm}
+.notes{font-size:2.9mm;line-height:1.38}
+.notes.small{font-size:2.6mm}
+.notes.two .nt{columns:2;column-gap:10mm}
+.nt{margin:0;padding-left:5mm}
+.nt li{margin:0 0 1.1mm;break-inside:avoid}
+.stamp line.b,.strip line.b,.stamp rect.b,.strip rect.b{stroke:#111;stroke-width:.5}
+.stamp line.t{stroke:#111;stroke-width:.2}
+.stamp .fillw,.strip .fillw{fill:#fff}
+.stamp text,.strip text{font-family:var(--f-body);fill:#111}
+.stamp text.bold{font-weight:600}
+
+/* таблицы: рамка по ГОСТ — сплошные линии, шапка по центру */
+.tb{border-collapse:collapse;table-layout:fixed;width:100%;font-size:2.8mm;line-height:1.25}
+.tb th,.tb td{border:.25mm solid #111;padding:.8mm 1.2mm;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.tb th{font-weight:600;text-align:center;vertical-align:middle}
+.tb thead tr{border-bottom:.5mm solid #111}
+.tb.f25{font-size:2.5mm}
+.tb.f22{font-size:2.2mm}
+.tb tr.sub td{font-weight:600;background:#f3f4f4}
+.tb.lgd td{border-left:none;border-right:none;vertical-align:middle;font-size:3mm}
+.tb.lgd td.sym{width:22mm;padding:1mm 0}
+.plan.lgs{width:20mm;height:10mm;display:block}
+
+/* титульный лист */
+.title-page{position:absolute;inset:0;text-align:center;font-family:var(--f-body)}
+.title-page .tp-org{height:10mm}
+.title-page .tp-obj{font:600 7mm/1.2 Manrope,var(--f-body);margin:30mm 0 0}
+.title-page h1{font:700 14mm/1.1 Manrope,var(--f-body);margin:16mm 0 6mm;letter-spacing:.02em}
+.title-page .tp-sub{font-size:5mm;margin:0 40mm}
+.title-page .tp-code{font:600 6mm var(--f-mono);margin:12mm 0 0}
+.tp-sign{display:flex;justify-content:space-between;margin:26mm 20mm 0;text-align:left;font-size:4.2mm;line-height:2}
+.tp-sign .ln{display:inline-block;width:80mm;border-bottom:.3mm solid #111;height:5mm;vertical-align:bottom}
+.tp-sign .ln.s{width:30mm}.tp-sign .ln.m{width:45mm}
+.title-page .tp-disc{position:absolute;left:0;right:0;bottom:18mm;font-size:3.4mm;color:#333;margin:0 30mm}
+.title-page .tp-year{position:absolute;left:0;right:0;bottom:6mm;font-size:5mm;margin:0}
+
+@media (max-width:700px){.album{padding:10px}.tocw ol{columns:1}}
+
+/* печать: лист A3 альбомный, без полей принтера (рамка уже на листе) */
+@page{size:A3 landscape;margin:0}
+@media print{
+  body{background:#fff}
+  .ahead{display:none}
+  .album{padding:0;max-width:none}
+  .a3wrap,.a3wrap.zoom{width:420mm;height:297mm;margin:0;overflow:visible}
+  .a3{transform:none;box-shadow:none;break-after:page;page-break-after:always}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

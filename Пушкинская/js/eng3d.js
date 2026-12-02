@@ -1,0 +1,222 @@
+/* 3D инженерии: светильники, розетки и выключатели, ретро-кабель на изоляторах, трубы воды и канализации,
+   сололифт и фильтр, телевизоры и вывеска. Данные — data/elektrika.js, data/santehnika.js, data/oborudovanie.js.
+   Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, vk, media).
+   Координаты данных — см: X вдоль фасада, Y вглубь, Z от пола своего этажа; в three.js (X·S, Z·S, −Y·S). */
+import * as THREE from 'three';
+import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight } from './geometry.js';
+import { points as ELEC_POINTS, lines as ELEC_LINES } from '../data/elektrika.js';
+import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
+import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
+
+const S = 0.01;
+const v3 = (x, y, z) => new THREE.Vector3(x * S, z * S, -y * S);
+const std = o => new THREE.MeshStandardMaterial(o);
+const MAT = {
+  socket: std({ color: 0xf4f1ea, roughness: .35 }),
+  socketW: std({ color: 0x9aa1a6, roughness: .45 }),
+  socketP: std({ color: 0xc0303b, roughness: .4 }),
+  wire: std({ color: 0x3a2618, roughness: .7 }),
+  ins: std({ color: 0xf7f5ef, roughness: .25 }),
+  cord: std({ color: 0x1b1b1b, roughness: .6 }),
+  disc: std({ color: 0xffffff, emissive: 0xfff6ea, emissiveIntensity: 1.6 }),
+  bulb: std({ color: 0xffd9a0, emissive: 0xffa64d, emissiveIntensity: 2.2 }),
+  cove: std({ color: 0xff8a2a, emissive: 0xff7a1a, emissiveIntensity: 2.4 }),
+  shade: std({ color: 0x1d1e20, roughness: .5, metalness: .5, side: THREE.DoubleSide }),
+  tvFrame: std({ color: 0x0c0d0f, roughness: .4, metalness: .3 }),
+  pump: std({ color: 0xe9e9e6, roughness: .4 }),
+  filter: std({ color: 0x2f7fd6, roughness: .35 }),
+  'В1': std({ color: 0x1f6fd1, roughness: .4 }),
+  'К1': std({ color: 0x8a7a68, roughness: .6 }),
+  'К1н': std({ color: 0xa0522d, roughness: .55 }),
+};
+
+function canvasMat(w, h, draw, emissive = 1){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: emissive, roughness: .4 });
+}
+const menuMat = (title, rows) => canvasMat(270, 480, (g, w, h) => {
+  g.fillStyle = '#121315'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ff8a2a'; g.font = 'bold 34px sans-serif'; g.fillText(title, 20, 56);
+  g.fillStyle = '#ff8a2a'; g.fillRect(20, 70, w - 40, 3);
+  g.font = '22px sans-serif';
+  rows.forEach((r, i) => { g.fillStyle = '#eceae4'; g.fillText(r, 20, 120 + i * 44); g.fillStyle = '#ff9a40'; g.fillText(`${190 + i * 30}`, w - 70, 120 + i * 44); });
+}, .9);
+const queueMat = () => canvasMat(480, 276, (g, w, h) => {
+  g.fillStyle = '#101113'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#9aa1a6'; g.font = 'bold 28px sans-serif'; g.fillText('Готовится', 24, 48);
+  g.fillStyle = '#ff8a2a'; g.fillText('Готово', w / 2 + 16, 48);
+  g.fillRect(w / 2, 20, 2, h - 40);
+  g.font = 'bold 44px sans-serif';
+  ['17', '18', '21'].forEach((n, i) => { g.fillStyle = '#d8d6d0'; g.fillText(n, 30, 112 + i * 56); });
+  ['14', '15'].forEach((n, i) => { g.fillStyle = '#ffb066'; g.fillText(n, w / 2 + 24, 112 + i * 56); });
+}, .9);
+const signMat = () => canvasMat(560, 200, (g, w, h) => {
+  g.fillStyle = '#17181a'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ff7a1a'; g.font = 'bold 96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('КОФЕ', w / 2, h / 2 + 4);
+}, 1.6);
+
+/* отрезок-цилиндр между двумя точками (в см плана) */
+function seg(parent, a, b, r, m, radial = 8){
+  const A = v3(...a), B = v3(...b), L = A.distanceTo(B);
+  if (L < 1e-4) return;
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r * S, r * S, L, radial), m);
+  mesh.position.copy(A).add(B).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  parent.add(mesh);
+}
+function boxAt(parent, x0, x1, y0, y1, z0, z1, m){
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.1, x1 - x0) * S, Math.max(.1, z1 - z0) * S, Math.max(.1, y1 - y0) * S), m);
+  mesh.position.set((x0 + x1) / 2 * S, (z0 + z1) / 2 * S, -(y0 + y1) / 2 * S); parent.add(mesh); return mesh;
+}
+const zW = (floor, z) => z + (floor === 2 ? H1 : 0);
+
+/* у какой стены стоит точка: нормаль внутрь помещения или null */
+function wallNormal(p){
+  if (p.mount && p.mount !== 'wall') return null;
+  const backY = p.floor === 1 ? back1(p.x) : back2(p.x);
+  const c = [[p.x, [1, 0]], [p.y, [0, 1]], [backY - p.y, [0, -1]], [(p.floor === 1 ? W1 : LEN2) - p.x, [-1, 0]]];
+  if (p.floor === 2) c.push([Math.abs(STORE_X - p.x), [p.x < STORE_X ? -1 : 1, 0]]);
+  const best = c.filter(q => q[0] >= -2).sort((a, b) => a[0] - b[0])[0];
+  return best && best[0] < 15 ? best[1] : null;
+}
+/* верх крепления подвеса: второй свет, низ марша или перекрытие 1 этажа */
+function hangTop(p){
+  if (p.floor === 2) return H1 + ceilAt(p.y);
+  if (p.x > SW && p.x < RAIL_X && p.y < FLIGHT_Y) return H1 + ceilAt(p.y);
+  if (p.y > FLIGHT_Y) return underFlight(p.x);
+  return H1 - SLAB;
+}
+
+export function buildEngineering({ C1, C2, g1, g2, labels }){
+  const F = floor => floor === 2 ? g2 : g1;
+  const EL = floor => floor === 2 ? C2('el') : C1('el');
+  const VK = floor => floor === 2 ? C2('vk') : C1('vk');
+  const MD = floor => floor === 2 ? C2('media') : C1('media');
+
+  /* ---- свет: светятся все; источники света — только у потолочных, подвесов и линейных (телефоны) ---- */
+  for (const p of ELEC_POINTS) if (p.type === 'light') {
+    const g = F(p.floor);
+    if (p.kind === 'cove') {
+      const z = H1 + p.z, y = p.y < 100 ? p.y + 1 : p.y - 1;
+      boxAt(g, p.x0, p.x1, y - 1, y + 1, z - 1.5, z + 1.5, MAT.cove);
+      continue;
+    }
+    const top = hangTop(p);
+    const z = p.floor === 2 ? H1 + (p.z ?? ceilAt(p.y) - 3) : p.z;
+    if (p.kind === 'ceiling') {
+      const r = p.bright ? 18 : 11;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * S, r * S, .03, 24), MAT.disc);
+      disc.position.copy(v3(p.x, p.y, z)); g.add(disc);
+      const L = new THREE.PointLight(0xfff4e6, p.bright ? 22 : 12, 0, 2); L.position.copy(v3(p.x, p.y, z - 10)); g.add(L);
+    } else if (p.kind === 'pendant') {
+      seg(g, [p.x, p.y, z + 14], [p.x, p.y, top], .4, MAT.cord, 6);
+      const sh = new THREE.Mesh(new THREE.ConeGeometry(18 * S, 16 * S, 24, 1, true), MAT.shade);
+      sh.position.copy(v3(p.x, p.y, z + 7)); g.add(sh);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(5 * S, 16, 12), MAT.bulb); b.position.copy(v3(p.x, p.y, z + 2)); g.add(b);
+      const L = new THREE.PointLight(0xfff0dc, 12, 0, 2); L.position.copy(v3(p.x, p.y, z - 6)); g.add(L);
+    } else if (p.kind === 'strip') {
+      boxAt(g, p.x - p.len / 2, p.x + p.len / 2, p.y - 3, p.y + 3, z, z + 4, MAT.disc);
+      for (const dx of [-p.len / 2 + 10, p.len / 2 - 10]) seg(g, [p.x + dx, p.y, z + 4], [p.x + dx, p.y, top], .25, MAT.cord, 5);
+      const L = new THREE.PointLight(0xfff6ea, 14, 0, 2); L.position.copy(v3(p.x, p.y, z - 8)); g.add(L);
+    } else if (p.kind === 'edison') {
+      seg(g, [p.x, p.y, z + 8], [p.x, p.y, top], .35, MAT.cord, 6);
+      boxAt(g, p.x - 1.6, p.x + 1.6, p.y - 1.6, p.y + 1.6, z + 6, z + 10, MAT.tvFrame);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(6.5 * S, 18, 14), MAT.bulb); b.position.copy(v3(p.x, p.y, z)); g.add(b);
+    }
+  }
+
+  /* ---- розетки и выключатели ---- */
+  for (const p of ELEC_POINTS) if (p.type === 'socket' || p.type === 'switch') {
+    const g = EL(p.floor), z = zW(p.floor, p.z), n = wallNormal(p);
+    const m = p.kind === 'power' ? MAT.socketP : p.ip44 || p.mount === 'outside' ? MAT.socketW : MAT.socket;
+    if (p.type === 'switch') {
+      const w = 8 + (p.keys - 1) * 7;
+      if (n && n[0]) boxAt(g, p.x - (n[0] < 0 ? 3 : 0), p.x + (n[0] > 0 ? 3 : 0), p.y - w / 2, p.y + w / 2, z - 4, z + 4, MAT.socket);
+      else boxAt(g, p.x - w / 2, p.x + w / 2, p.y - (n && n[1] < 0 ? 3 : 0), p.y + (n && n[1] > 0 ? 3 : 0), z - 4, z + 4, MAT.socket);
+      continue;
+    }
+    const k = p.n || 1;
+    if (p.mount === 'counter') { boxAt(g, p.x - k * 2.3, p.x + k * 2.3, p.y - 2.5, p.y + 2.5, z - 2.5, z + 2.5, MAT.socket); continue; }
+    if (p.mount === 'table') { boxAt(g, p.x - 12, p.x + 12, p.y - 4, p.y + 4, z, z + 1.2, MAT.tvFrame); continue; }
+    if (p.mount === 'outside') { boxAt(g, p.x - 6, p.x + 6, p.y + 1, p.y + 9, z - 6, z + 6, MAT.socketW); continue; }
+    const w = 8 + (k - 1) * 7, d = p.kind === 'power' ? 7 : 3.5, h = p.kind === 'power' ? 11 : 8;
+    if (n && n[0]) boxAt(g, n[0] > 0 ? p.x : p.x - d, n[0] > 0 ? p.x + d : p.x, p.y - w / 2, p.y + w / 2, z - h / 2, z + h / 2, m);
+    else if (n) boxAt(g, p.x - w / 2, p.x + w / 2, n[1] > 0 ? p.y : p.y - d, n[1] > 0 ? p.y + d : p.y, z - h / 2, z + h / 2, m);
+    else boxAt(g, p.x - w / 2, p.x + w / 2, p.y - 2, p.y + 2, z - h / 2, z + h / 2, m);
+  }
+
+  /* ---- ретро-кабель: витой провод на керамических изоляторах ---- */
+  const insGeo = new THREE.CylinderGeometry(1.1 * S, 1.3 * S, 2.4 * S, 10);
+  const insPos = [];
+  for (const l of ELEC_LINES) {
+    const g = EL(l.floor), pts = l.points.map(q => [q[0], q[1], l.floor === 2 ? q[2] + H1 : q[2]]);
+    for (let i = 1; i < pts.length; i++) {
+      seg(g, pts[i - 1], pts[i], .5, MAT.wire, 6);
+      const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), nI = Math.floor(L / 45);
+      for (let k = 1; k < nI; k++) insPos.push([l.floor, a[0] + (b[0] - a[0]) * k / nI, a[1] + (b[1] - a[1]) * k / nI, a[2] + (b[2] - a[2]) * k / nI]);
+    }
+  }
+  for (const floor of [1, 2]) {
+    const list = insPos.filter(q => q[0] === floor);
+    if (!list.length) continue;
+    const im = new THREE.InstancedMesh(insGeo, MAT.ins, list.length), o = new THREE.Object3D();
+    list.forEach((q, i) => { o.position.copy(v3(q[1], q[2], q[3])); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    EL(floor).add(im);
+  }
+
+  /* ---- трубы: В1 синяя, К1 серо-коричневая, К1н — напорная ---- */
+  for (const p of PIPES) {
+    const g = VK(p.floor), pts = p.points.map(q => [q[0], q[1], p.floor === 2 ? q[2] + H1 : q[2]]);
+    const r = Math.max(1.1, p.d / 20), m = MAT[p.sys] || MAT['В1'];
+    for (let i = 1; i < pts.length; i++) seg(g, pts[i - 1], pts[i], r, m, 10);
+    for (const q of pts.slice(1, -1)) { const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15 * S, 10, 8), m); s.position.copy(v3(...q)); g.add(s); }
+  }
+  for (const f of FIXTURES) if (f.floor === 1 && f.w) {
+    const z0 = f.z0 || 0;
+    if (f.type === 'pump') {
+      boxAt(VK(1), f.x - f.w / 2, f.x + f.w / 2, f.y - f.d / 2, f.y + f.d / 2, z0, z0 + f.h, MAT.pump);
+      labels.push({ floor: 1, cat: 'vk', text: 'Сололифт', pos: [f.x + 30, f.y - 40, z0 + 40], cls: 'soft' });
+    } else {
+      for (const dx of [-f.w / 3, 0, f.w / 3]) {
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(5.5 * S, 5.5 * S, (f.h - 6) * S, 16), MAT.filter);
+        c.position.copy(v3(f.x + dx, f.y, z0 + (f.h - 6) / 2)); VK(1).add(c);
+      }
+      boxAt(VK(1), f.x - f.w / 2, f.x + f.w / 2, f.y - 3, f.y + 3, z0 + f.h - 6, z0 + f.h, MAT.pump);
+      labels.push({ floor: 1, cat: 'vk', text: 'Фильтр', pos: [f.x + 30, f.y - 30, z0 + f.h + 15], cls: 'soft' });
+    }
+  }
+
+  /* ---- телевизоры и вывеска ---- */
+  const menus = [['Кофе', ['Эспрессо', 'Американо', 'Капучино', 'Латте', 'Раф', 'Флэт уайт', 'Какао']],
+                 ['Холодное', ['Айс латте', 'Бамбл', 'Эспрессо-тоник', 'Лимонад', 'Матча', 'Фраппе', 'Смузи']],
+                 ['Еда', ['Круассан', 'Сэндвич', 'Чизкейк', 'Брауни', 'Сырники', 'Панини', 'Печенье']]];
+  let mi = 0;
+  for (const e of EQUIPMENT) {
+    if (e.kind === 'tv') {
+      const g = MD(e.floor), z0 = zW(e.floor, e.z0);
+      const scr = e.wall === 'back' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
+      if (e.wall === 'back') {
+        const yb = back1(e.x);
+        boxAt(g, e.x - e.w / 2, e.x + e.w / 2, yb - 4, yb, z0, z0 + e.h, MAT.tvFrame);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
+        pl.position.copy(v3(e.x, yb - 4.05, z0 + e.h / 2)); g.add(pl);
+      } else {
+        boxAt(g, W1 - 4, W1, e.y - e.w / 2, e.y + e.w / 2, z0, z0 + e.h, MAT.tvFrame);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
+        pl.rotation.y = -Math.PI / 2; pl.position.copy(v3(W1 - 4.05, e.y, z0 + e.h / 2)); g.add(pl);
+      }
+    }
+    if (e.kind === 'sign') {
+      const g = MD(1), z0 = e.z0;
+      boxAt(g, e.x - e.w / 2, e.x + e.w / 2, e.y - 10, e.y, z0, z0 + e.h, MAT.tvFrame);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 4) * S, (e.h - 4) * S), signMat());
+      pl.position.copy(v3(e.x, e.y - 10.1, z0 + e.h / 2)); g.add(pl);
+      labels.push({ floor: 1, cat: 'media', text: 'Вывеска', pos: [e.x, e.y - 20, z0 + e.h + 20], cls: 'soft' });
+    }
+  }
+  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'back');
+  if (tv.length) labels.push({ floor: 1, cat: 'media', text: `Телевизоры-меню ×${tv.length}`, pos: [(tv[0].x + tv.at(-1).x) / 2, back1(200) - 30, tv[0].z0 + tv[0].h + 18], cls: 'soft' });
+}

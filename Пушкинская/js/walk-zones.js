@@ -52,6 +52,9 @@ export const CATS = [
   { id:'tables',  name:'Столы и стулья' },
   { id:'curtain', name:'Шторы' },
   { id:'other',   name:'Склад, санузел, киоск' },
+  { id:'el',      name:'Электрика' },
+  { id:'vk',      name:'Вода и канализация' },
+  { id:'media',   name:'Телевизоры и вывеска' },
 ];
 export const furnCat = f => f.floor === 1 ? 'work' : (f.type === 'sofa' || f.type === 'armchair') ? 'soft' : f.type === 'shelf' ? 'other' : 'tables';
 export const hiddenCats = new Set();

@@ -1,5 +1,5 @@
 // Метка версии для сайта помещения: node tools/version.mjs Пушкинская
-// Запускать перед каждым коммитом с правками сайта. Ставит ?v=<время> на css, js/app.js
+// Запускать перед каждым коммитом с правками сайта (и альбома docs/, если он есть). Ставит ?v=<время> на css, js/app.js
 // и через importmap на все модули из js/ и data/ — тогда браузеры и телефоны после обновления
 // страницы берут новые файлы, а не старые из кеша (GitHub Pages кеширует файлы на 10 минут).
 import fs from 'node:fs';
@@ -24,3 +24,20 @@ html = html.replace(/href="css\/style\.css(\?v=\w+)?"/, `href="css/style.css?v=$
 html = html.replace(/src="js\/app\.js(\?v=\w+)?"/, `src="js/app.js?v=${v}"`);
 fs.writeFileSync(file, html);
 console.log(`${file}: версия ${v}, модулей в importmap: ${mods.length}`);
+
+// Альбом документов docs/index.html: те же модули, пути на уровень выше
+const docs = path.join(dir, 'docs', 'index.html');
+if (fs.existsSync(docs)) {
+  let d = fs.readFileSync(docs, 'utf8');
+  const up = { three: imports.three, 'three/addons/': imports['three/addons/'],
+    ...Object.fromEntries(mods.map(m => ['.' + m, `.${m}?v=${v}`])),
+    ...Object.fromEntries(fs.readdirSync(path.join(dir, 'docs')).filter(f => f.endsWith('.js') && f !== 'docs.js').map(f => [`./${f}`, `./${f}?v=${v}`])) };
+  d = d.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">
+${JSON.stringify({ imports: up })}
+</script>`);
+  d = d.replace(/href="\.\.\/css\/style\.css(\?v=\w+)?"/, `href="../css/style.css?v=${v}"`);
+  d = d.replace(/href="docs\.css(\?v=\w+)?"/, `href="docs.css?v=${v}"`);
+  d = d.replace(/src="docs\.js(\?v=\w+)?"/, `src="docs.js?v=${v}"`);
+  fs.writeFileSync(docs, d);
+  console.log(`${docs}: версия ${v}`);
+}

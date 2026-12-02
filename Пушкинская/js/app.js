@@ -80,7 +80,6 @@ scene.environmentIntensity = 0.75;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa4, 1.15));
 const sun = new THREE.DirectionalLight(0xfff3e2, 1.3); sun.position.set(-6, 14, 10); scene.add(sun);
 // светильники (белый нейтральный свет) строятся в buildScene из data/elektrika.js, type: 'light'
-const lampMat = new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xfff6ea, emissiveIntensity:1.6 });
 
 const grid = new THREE.GridHelper(30, 30, 0x8c969c, 0xb4bcc0);
 grid.position.set(LEN2/2*S, -0.13, -DEPTH2/2*S);
@@ -339,14 +338,7 @@ function buildScene(){
   /* ---- инженерия: щит, ввод воды и канализации (данные — data/elektrika.js, data/santehnika.js) ---- */
   for (const p of ELEC_POINTS) {
     const g = p.floor === 2 ? g2 : g1, z0 = p.floor === 2 ? H1 : 0;
-    if (p.type === 'light') {                // круглый плоский светильник + белый свет
-      const z = p.floor === 2 ? H1 + (p.z ?? ceilAt(p.y) - 3) : p.z;
-      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .03, 24), lampMat);
-      lamp.position.set(p.x*S, z*S, -p.y*S); g.add(lamp);
-      const L = new THREE.PointLight(0xfff4e6, 12, 0, 2); L.position.set(p.x*S, (z - 10)*S, -p.y*S); g.add(L);
-      if (p.floor === 1 && p.z < H1 - SLAB - 10) pipe([p.x, p.y, p.z], [p.x, p.y, H1 + ceilAt(p.y)], .4, mat.dark, g);   // подвес
-      continue;
-    }
+    // светильники, розетки, кабели, трубы, телевизоры, вывеска — js/eng3d.js (через interior3d.js)
     if (p.type !== 'panel') continue;
     box(p.x, p.x + (p.d || 15), p.y - p.w/2, p.y + p.w/2, z0 + p.z - p.h/2, z0 + p.z + p.h/2, mat.panel, g);
     label(p.name || p.id, [p.x + 25, p.y, z0 + p.z + p.h/2 + 15], g);

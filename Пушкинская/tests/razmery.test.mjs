@@ -6,6 +6,8 @@ import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from '../js/pl
 import * as B from '../js/bar.js';
 import { furniture } from '../data/mebel.js';
 import { equipment } from '../data/oborudovanie.js';
+import * as SH from '../js/sheets.js';
+import * as E from '../js/engineering.js';
 
 const { D } = G;
 let errors = 0, warns = 0;
@@ -89,7 +91,24 @@ for (const t of B.TABLES1) for (const o of busy1)
   ok(t.x + t.w/2 <= o.x0 || o.x1 <= t.x - t.w/2 || t.y + t.d/2 <= o.y0 || o.y1 <= t.y - t.d/2, `${t.id} налезает на ${o.n}`);
 console.log(`Нагрузка 1 этажа: ${B.LOAD1.kw} кВт; 380 В: ${B.LOAD1.v380.join(', ') || 'нет'}; вода ${B.LOAD1.water}, слив ${B.LOAD1.drain}`);
 
-for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest]]) {
+// электрика: щит, фазы, розетки внутри своего этажа
+ok(E.TOTAL.demand <= E.TOTAL.limit, `расчётная мощность ${E.TOTAL.demand} кВт больше разрешённой ${E.TOTAL.limit} кВт`);
+for (const p of E.PHASES) ok(p.demand <= E.supply.kwPerPhase, `фаза ${p.phase}: ${p.demand} кВт больше ${E.supply.kwPerPhase} кВт`);
+for (const g of E.GROUPS) if (g.rating) ok(g.amps <= g.rating, `${g.id}: ток ${g.amps} А больше ${g.breaker}`);
+for (const g of E.GROUPS) if (!g.spare) ok(g.lenM > 0 && g.du < 4, `${g.id}: длина ${g.lenM} м, падение ${g.du} %`);
+for (const s of E.SOCKETS) {
+  ok(E.GROUPS.some(g => g.id === s.group), `${s.id}: нет группы ${s.group}`);
+  if (s.mount === 'outside') continue;
+  const inside = s.floor === 1 ? s.x >= -1 && s.x <= G.W1 + 1 && s.y >= -1 && s.y <= G.back1(s.x) + 2
+                               : s.x >= -1 && s.x <= G.LEN2 + 1 && s.y >= -1 && s.y <= G.back2(s.x) + 2;
+  ok(inside, `${s.id}: розетка вне своего этажа (${s.x}, ${s.y})`);
+}
+console.log(`Электрика: Руст ${E.TOTAL.kw} кВт, Рр ${E.TOTAL.demand} из ${E.TOTAL.limit} кВт; фазы ${E.PHASES.map(p => `${p.phase} ${p.demand}`).join(', ')}; гнёзд ${E.TOTAL.outlets} (запасных ${E.TOTAL.spares}); провода ${E.TOTAL.cableM} м`);
+
+for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest],
+  ['ЭО 1 этажа', () => SH.elecPlan(1, 'eo')], ['ЭО 2 этажа', () => SH.elecPlan(2, 'eo')], ['ЭМ 1 этажа', () => SH.elecPlan(1, 'em')], ['ЭМ 2 этажа', () => SH.elecPlan(2, 'em')],
+  ['однолинейная схема', SH.singleLine], ['ВК 1 этажа', SH.vkPlan1], ['ВК 2 этажа', SH.vkPlan2], ['развёртка бара', SH.barWall],
+  ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', SH.furnSheet], ['вывеска', SH.facadeSign]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }

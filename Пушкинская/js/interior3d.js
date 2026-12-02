@@ -11,6 +11,7 @@ import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { curtains as CURTAINS, newDoors as NEW_DOORS } from '../data/otdelka.js';
+import { buildEngineering } from './eng3d.js';
 
 const S = 0.01, FLOOR2 = H1 + 0.2;
 
@@ -111,7 +112,7 @@ function pbox(parent, x0, x1, y0, y1, z0, z1, m){   // прямо в коорд�
 /* ---------- оборудование бара ---------- */
 function sinkStand(g, w, d, h, m){            // Gratar Patio: окрашенный каркас, две полки, столешница с бортиком, чаша у бариста
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) lbox(g, sx * w / 2 - (sx > 0 ? 3 : 0), sx * w / 2 + (sx < 0 ? 3 : 0), 0, h - 3, sz * d / 2 - (sz > 0 ? 3 : 0), sz * d / 2 + (sz < 0 ? 3 : 0), m.frame);
-  for (const y of [10, 42]) lbox(g, -w / 2 + 3, w / 2 - 3, y, y + 1.5, -d / 2 + 3, d / 2 - 3, m.frame);
+  for (const y of [42]) lbox(g, -w / 2 + 3, w / 2 - 3, y, y + 1.5, -d / 2 + 3, d / 2 - 3, m.frame);   // нижней полки нет: под мойкой сололифт (data/santehnika.js)
   lbox(g, -w / 2, w / 2, h - 3, h, -d / 2, d / 2, m.steel);
   lbox(g, w / 2 - 1.5, w / 2, h, h + 6, -d / 2, d / 2, m.steel);                       // бортик вдоль стены
   lbox(g, -14.5, 14.5, h - 0.1, h + 0.12, -d / 2 + 6, -d / 2 + 40, m.steelDark);          // чаша
@@ -301,6 +302,18 @@ function kiosk(g, w, d, m){                   // киоск самообслуж
   disc.position.set(w / 2 - 14, 91.1, 0); g.add(disc);
   lbox(g, -w / 2 + 48, -w / 2 + 62, 91, 99, -8, 8, m.white);                     // салфетки, трубочки
 }
+function freezer(g, w, d, h, m){              // морозильный ларь: белый корпус, крышка сверху; задняя сторона +z (к фасаду при rot 0)
+  lbox(g, -w / 2, w / 2, 4, h - 6, -d / 2, d / 2, m.white);
+  lbox(g, -w / 2 - .5, w / 2 + .5, h - 6, h, -d / 2 - .5, d / 2 + .5, m.white);
+  lbox(g, -w / 2 + 8, w / 2 - 8, h - 6.5, h - 6, -d / 2 - .8, -d / 2 - .3, m.black);   // ручка со стороны зала
+  lbox(g, -w / 2 + 2, w / 2 - 2, 0, 4, -d / 2 + 2, d / 2 - 2, m.black);
+}
+function fridgeCab(g, w, d, h, m){            // холодильный шкаф со стеклянной дверью
+  lbox(g, -w / 2, w / 2, 0, h, -d / 2 + 3, d / 2, m.steel);
+  lbox(g, -w / 2 + 4, w / 2 - 4, 12, h - 18, -d / 2 + 2.6, -d / 2 + 3.1, m.glass || m.steelDark);
+  for (let y = 40; y < h - 30; y += 34) lbox(g, -w / 2 + 6, w / 2 - 6, y, y + 1, -d / 2 + 6, d / 2 - 4, m.steelDark);
+  lbox(g, w / 2 - 7, w / 2 - 5, 70, 140, -d / 2, -d / 2 + 2.6, m.black);
+}
 function wc(g, m){                            // унитаз: задняя сторона к стене (+z)
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(18, 14, 40, 24), m.white);
   bowl.scale.set(1, 1, 1.35); bowl.position.set(0, 20, -4); g.add(bowl);
@@ -362,6 +375,8 @@ export function buildInterior(){
     else if (f.type === 'table') smallTable(t, f.w, f.d, /колёс/.test(f.name) ? 35 : 55, m, /колёс/.test(f.name));
   }
   for (const e of EQUIPMENT) if (e.floor === 2) {
+    if (e.kind === 'freezer') { freezer(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Ларь', pos: [e.x, e.y, H1 + e.h + 30], cls: 'soft' }); continue; }
+    if (e.kind === 'fridge') { fridgeCab(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Холодильный шкаф', pos: [e.x, e.y, H1 + e.h + 25], cls: 'soft' }); continue; }
     kiosk(placed(C2('other'), e.x, e.y, FLOOR2, 270), e.d, e.w, m);
     labels.push({ floor: 2, cat: 'other', text: 'Киоск самообслуживания', pos: [e.x, e.y, H1 + 185], cls: 'soft' });
   }
@@ -381,5 +396,6 @@ export function buildInterior(){
     rod.rotation.x = Math.PI / 2; rod.position.set(x * S, (H1 + ceilAt((c.y0 + y1) / 2) - 3) * S, -(c.y0 + y1) / 2 * S); C2('curtain').add(rod);
     labels.push({ floor: 2, cat: 'curtain', text: 'Шторы · за ними склад', pos: [x - 20, ys, H1 + 215], cls: 'soft' });
   }
+  buildEngineering({ C1, C2, g1, g2, labels });
   return { g1, g2, labels, cats };
 }

@@ -320,6 +320,30 @@ export function planF1(opts = {}){     // opts.noBar — без оборудов
   return svgDoc('p1', -180, VBX1, yc-129, L1+60, fs, b, 'План 1 этажа с размерами');
 }
 
+/* светильники этажа (data/elektrika.js, type 'light'): круг с крестом — потолочный, полоса — линейный,
+   кольцо с точкой — подвес и лампа Эдисона. Подпись — номер. */
+export function lightsS(floor, fs){
+  let s = '';
+  const r = fs * .42;
+  for (const p of ELEC_POINTS) if (p.floor === floor && p.type === 'light') {
+    if (p.kind === 'cove') {          // оранжевая лента по верху стены
+      const yy = p.y < 100 ? p.y + 6 : p.y - 6;
+      s += lineS(p.x0, yy, p.x1, yy, 'cove') + textS(p.x0 + 14, yy + (p.y < 100 ? 1 : -1) * fs*.55, p.id, 'ltT', fs*.5, { anchor:'start' });
+      continue;
+    }
+    const x = p.x, y = p.y;
+    if (p.kind === 'strip') {
+      s += rectS(x - p.len/2, y - 3, x + p.len/2, y + 3, 'lt');
+    } else {
+      s += `<circle class="lt" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r)}"/>`;
+      if (p.kind === 'ceiling') s += lineS(x - r*.7, y - r*.7, x + r*.7, y + r*.7, 'ltx') + lineS(x - r*.7, y + r*.7, x + r*.7, y - r*.7, 'ltx');
+      else s += `<circle class="ltd" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r*.38)}"/>`;
+    }
+    s += textS(x + (p.kind === 'strip' ? p.len/2 + fs*.2 : r + fs*.15), y + r*.9, p.id, 'ltT', fs*.5, { anchor:'start' });
+  }
+  return s;
+}
+
 /* мебель, оборудование и сантехника по центру x/y с поворотом rot (против часовой).
    При rot 0 спинка со стороны фасада — в SVG это низ (y = −Y). Подпись всегда стоит прямо. */
 const ITEM_LABEL = { sofa: 'диван', armchair: 'кресло', chair: 'стул', shelf: 'стеллаж', wc: 'унитаз', washbasin: 'раковина' };
@@ -339,10 +363,10 @@ function itemS(f, fs, cls){
   s += `<g transform="rotate(${rot})"><text class="ft in" x="0" y="0" font-size="${r1(fz)}" text-anchor="middle" dominant-baseline="central"${tall ? ' transform="rotate(-90)"' : ''}>${lab}</text></g>`;
   return s + '</g>';
 }
-function hall2S(fs, wx){
+function hall2S(fs, wx, o = {}){
   let s = '';
   // трасса коммуникаций
-  for (const p of PIPES) if (p.floor === 2) s += plineS(p.points, 'pipe');
+  if (o.pipes !== false) for (const p of PIPES) if (p.floor === 2) s += plineS(p.points, 'pipe');
   // перепланировка: новые стены и двери
   for (const p of PARTITIONS) if (p.floor === 2) {
     const y1 = typeof p.y1 === 'number' ? p.y1 : back2(p.x);
@@ -368,10 +392,11 @@ function hall2S(fs, wx){
   // подушка в круглом окне
   s += rectS(wx - 42, -26, wx + 42, -5, 'dash') + textS(wx, -44, 'подушка в окне', 'sub', fs*.55);
   for (const f of FURNITURE) if (f.floor === 2) s += itemS(f, fs, f.type === 'shelf' ? 'shelf' : 'fu');
-  for (const e of EQUIPMENT) if (e.floor === 2) s += itemS({ ...e, type: 'other', name: 'киоск' }, fs, 'eq');
+  for (const e of EQUIPMENT) if (e.floor === 2) s += itemS({ ...e, type: 'other', name: e.kind === 'freezer' ? 'ларь' : e.kind === 'fridge' ? 'хол. шкаф' : 'киоск' }, fs, 'eq');
   // вход в санузел — через склад, прежней дверью склада (она остаётся как была)
   for (const f of FIXTURES) if (f.floor === 2 && f.w) s += itemS(f, fs, 'fx');
   s += textS((SW + STORE_X) / 2 + 40, back2(500) + 48, 'за диванами 10 см — трасса воды и канализации', 'sub', fs*.55);
+  if (o.lights !== false) s += lightsS(2, fs);
   return s;
 }
 
@@ -477,3 +502,6 @@ export function sectionB(){
   b += textS(-200, H1, `+${H1}`, 'sub', fs*.9, { anchor:'start' }) + textS(-200, 0, '±0', 'sub', fs*.9, { anchor:'start' });
   return svgDoc('sb', -210, Y+113, -110, zc+80, fs, b, 'Разрез Б–Б');
 }
+
+/* общие помощники для листов альбома (js/sheets.js) */
+export { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, itemS, rowsS, wrapWords, scaleBar };
