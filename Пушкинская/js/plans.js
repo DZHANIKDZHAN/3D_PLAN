@@ -345,7 +345,7 @@ function hall2S(fs, wx){
   s += rectS(wx - 42, -26, wx + 42, -5, 'dash') + textS(wx, -44, 'подушка в окне', 'sub', fs*.55);
   for (const f of FURNITURE) if (f.floor === 2) s += itemS(f, fs, f.type === 'shelf' ? 'shelf' : 'fu');
   for (const e of EQUIPMENT) if (e.floor === 2) s += itemS({ ...e, type: 'other', name: 'киоск' }, fs, 'eq');
-  // старая дверь склада теперь открывается в санузел — до решения владельца рисуется как есть
+  // вход в санузел — через склад, прежней дверью склада (она остаётся как была)
   for (const f of FIXTURES) if (f.floor === 2 && f.w) s += itemS(f, fs, 'fx');
   s += textS((SW + STORE_X) / 2 + 40, back2(500) + 48, 'за диванами 10 см — трасса воды и канализации', 'sub', fs*.55);
   return s;
