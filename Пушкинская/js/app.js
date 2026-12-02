@@ -16,7 +16,7 @@ import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from './plans.
 import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST, TABLES1, TOP_ITEMS, LOAD1 } from './bar.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
-import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
+import { partitions as PARTITIONS, newDoors as NEW_DOORS, finishes as FINISHES } from '../data/otdelka.js';
 import { buildInterior } from './interior3d.js';
 
 const $ = id => document.getElementById(id);
@@ -124,7 +124,13 @@ const mat = {
   water: new THREE.MeshStandardMaterial({ color:0x1f6fd1, roughness:.4 }),
   sewer: new THREE.MeshStandardMaterial({ color:0x7a6a5a, roughness:.6 }),
 };
-const EDGE = 0x39424a;
+/* отделка из data/otdelka.js: цвет стен и потолка (потолок — и балки, и низ перекрытия над 1 этажом) */
+for (const f of FINISHES) {
+  if (f.surface === 'steny' && f.color) mat.wall.color.set(f.color);
+  if (f.surface === 'potolok' && f.color) mat.ceil.color.set(f.color);
+}
+const darkWalls = mat.wall.color.getHSL({}).l < 0.4;
+const EDGE = darkWalls ? 0x8d969d : 0x39424a;   // на тёмных стенах рёбра светлее, чтобы читались углы
 const edgeStatic = new THREE.LineBasicMaterial({ color:EDGE, transparent:true, opacity:.45 });
 
 let bld = null, g1 = null, g2 = null, ghost = null, gi1 = null, gi2 = null, giCats = {};

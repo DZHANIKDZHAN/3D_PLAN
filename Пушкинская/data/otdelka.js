@@ -5,7 +5,11 @@
    { zone: 'zal1' | 'zal2' | 'lestnica' | 'tambur' | 'sklad' | 'sanuzel',
      surface: 'pol' | 'steny' | 'potolok',
      material: 'керамогранит 60×120', color: '#3d4145', note: '' } */
-export const finishes = [];
+export const finishes = [
+  // владелец 03.12.2026: все стены — графитовый серый, потолок — чёрный (вместе с балками и низом перекрытия)
+  { zone: 'all', surface: 'steny', material: 'покраска, матовая', color: '#4b4f55', note: 'графитовый серый' },
+  { zone: 'all', surface: 'potolok', material: 'покраска, матовая', color: '#151618', note: 'чёрный' },
+];
 
 /* ПЕРЕПЛАНИРОВКА 2 ЭТАЖА (разметка владельца 03.12.2026, подровнено).
    Координаты — как везде: X вдоль фасада от левой стены, Y вглубь от фасада, см.
