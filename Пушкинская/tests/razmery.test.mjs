@@ -68,7 +68,7 @@ warn(Math.max(...B.BAR_ITEMS.map(i => i.h)) <= G.U_LOW, 'оборудовани�
 
 // мебель и оборудование 2 этажа: внутри зала, не в проёме второго света и лестницы, не друг на друге
 const box = f => { const q = (f.rot || 0) % 180 === 0; const w = q ? f.w : f.d, d = q ? f.d : f.w; return { n: f.id + ' ' + f.name, x0: f.x - w/2, x1: f.x + w/2, y0: f.y - d/2, y1: f.y + d/2 }; };
-const f2 = [...furniture, ...equipment].filter(f => f.floor === 2).map(box);
+const f2 = [...furniture, ...equipment].filter(f => f.floor === 2 && f.d).map(box);   // настенное (ТВ, неон) — не на полу
 for (const b of f2) {
   ok(b.x0 >= 0 && b.x1 <= G.LEN2 && b.y0 >= 0 && b.y1 <= G.back2((b.x0 + b.x1) / 2), `${b.n}: выходит за стены 2 этажа`);
   ok(!(b.x0 < G.RAIL_X && b.y0 < G.FLIGHT_Y), `${b.n}: стоит над вторым светом или лестницей`);
@@ -99,7 +99,8 @@ for (const g of E.GROUPS) if (!g.spare) ok(g.lenM > 0 && g.du < 4, `${g.id}: д�
 for (const s of E.SOCKETS) {
   ok(E.GROUPS.some(g => g.id === s.group), `${s.id}: нет группы ${s.group}`);
   if (s.mount === 'outside') continue;
-  const inside = s.floor === 1 ? s.x >= -1 && s.x <= G.W1 + 1 && s.y >= -1 && s.y <= G.back1(s.x) + 2
+  const inVest = s.x >= G.VEST_X0 - 1 && s.x <= G.VEST_X1 + 1 && s.y >= -G.VEST_D - 1 && s.y <= 0;   // тамбур
+  const inside = s.floor === 1 ? inVest || s.x >= -1 && s.x <= G.W1 + 1 && s.y >= -1 && s.y <= G.back1(s.x) + 2
                                : s.x >= -1 && s.x <= G.LEN2 + 1 && s.y >= -1 && s.y <= G.back2(s.x) + 2;
   ok(inside, `${s.id}: розетка вне своего этажа (${s.x}, ${s.y})`);
 }
@@ -108,7 +109,7 @@ console.log(`Электрика: Руст ${E.TOTAL.kw} кВт, Рр ${E.TOTAL.d
 for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest],
   ['ЭО 1 этажа', () => SH.elecPlan(1, 'eo')], ['ЭО 2 этажа', () => SH.elecPlan(2, 'eo')], ['ЭМ 1 этажа', () => SH.elecPlan(1, 'em')], ['ЭМ 2 этажа', () => SH.elecPlan(2, 'em')],
   ['однолинейная схема', SH.singleLine], ['ВК 1 этажа', SH.vkPlan1], ['ВК 2 этажа', SH.vkPlan2], ['развёртка бара', SH.barWall],
-  ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', SH.furnSheet], ['вывеска', SH.facadeSign]]) {
+  ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', SH.furnSheet], ['вход и вывеска', SH.facadeSign], ['узел фрамуги', SH.transomNode]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }

@@ -3,7 +3,7 @@
    у каждого своя высота пола. Зоны перекрываются там, где можно пройти; лестницы — пандусы.
    OBSTACLES — мебель и оборудование: сквозь них не пройти (центр человека держится в BODY см от края).
    Шаг принимается, если новая точка попала в зону с перепадом пола не больше STEP_MAX и не в препятствие. */
-import { SW, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, WIND_Y, WIND_N, R, LAND_Z, LOW_L,
+import { SW, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, FACADE_Y, D, WIND_Y, WIND_N, R, LAND_Z, LOW_L,
   FLIGHT_Y, RAIL_X, STORE_X, STORE_Y, STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, LEN2, DEPTH2,
   back1, back2, straightH, Y_CUT, soffitAt } from './geometry.js';
 import { BAR_ITEMS, GUEST } from './bar.js';
@@ -27,6 +27,9 @@ export const upH = x => LAND_Z + Math.min(1, Math.max(0, (x - SW) / (W1 - SW))) 
 const closed2 = partitions.some(p => p.floor === 2);
 export const ZONES = [
   { name:'тамбур',            x0:VEST_X0+22, x1:VEST_X1-22, y0:-VEST_D+22, y1:30, h:() => 0 },
+  // дверь и улица перед входом: из прогулки можно выйти на пару метров и посмотреть на фасад и вывеску
+  { name:'входная дверь',     x0:VEST_X0+DOOR_U0+20, x1:VEST_X0+DOOR_U0+D.vestibule.doorWidth-20, y0:FACADE_Y-30, y1:-VEST_D+30, h:() => 0 },
+  { name:'улица',             x0:-140, x1:W1+140, y0:FACADE_Y-300, y1:FACADE_Y-20, h:() => 0 },
   { name:'зал 1 этажа',       x0:SW+9, x1:W1-22, y0:20, y1:back1(W1)-20, h:() => 0 },
   { name:'под лестницей',     x0:18, x1:SW+42, y0:Math.max(Y_CUT+18, Y_HEAD), y1:back1(0)-20, h:() => 0 },
   { name:'забежные ступени',  x0:18, x1:SW+42, y0:18, y1:WIND_Y-18, h:(x,y) => x >= SW ? 0 : windH(x,y) },
@@ -66,7 +69,7 @@ export const OBSTACLES = [
   { floor:1, cat:'guest', x0:GUEST.x0, x1:GUEST.vit.x0, y0:GUEST.yTop, y1:GUEST.yBack },
   { floor:1, cat:'guest', x0:GUEST.vit.x0, x1:GUEST.vit.x1, y0:GUEST.vit.y0, y1:GUEST.vit.y1 },
   ...furniture.map(f => box(f.floor, f, furnCat(f))),
-  ...equipment.filter(e => e.floor === 2).map(e => box(2, e, 'other')),
+  ...equipment.filter(e => e.floor === 2 && e.d).map(e => box(2, e, 'other')),
   ...fixtures.filter(f => f.floor === 2 && f.w).map(f => box(2, f, 'other')),
 ];
 export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor && !hiddenCats.has(o.cat) &&
@@ -74,6 +77,7 @@ export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor &&
 
 export const SPOTS = {
   entry: { x:VEST_CX, y:-20, foot:0, yaw:0 },
+  street:{ x:VEST_CX, y:FACADE_Y-220, foot:0, yaw:0 },
   bar:   { x:(GUEST.x0 + GUEST.vit.x0) / 2, y:(GUEST.yBack + GUEST.front) / 2, foot:0, yaw:Math.PI },
   hall2: { x:STORE_X-45, y:DEPTH2*0.58, foot:H1, yaw:Math.PI/2 },
 };

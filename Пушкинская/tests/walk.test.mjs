@@ -32,6 +32,14 @@ const d1 = newDoors.find(d => d.floor === 2 && d.wall === 'склад-зал'), 
 const top2X = G.W1 + 30;                                       // выход с лестницы на 2 этаж, перед диванами
 const railY = 228;                                             // между креслами у перил и киоском
 
+// улица → через дверь → тамбур
+Object.assign(fp, { x: G.VEST_CX, y: G.FACADE_Y - 200, foot: 0 });
+step('по улице вдоль фасада', Math.round(G.VEST_CX - 120), G.FACADE_Y - 200, r => r.x === Math.round(G.VEST_CX - 120));
+const doorCX = Math.round(G.VEST_X0 + G.DOOR_U0 + G.D.vestibule.doorWidth / 2);
+step('к входной двери', doorCX, G.FACADE_Y - 40, r => r.x === doorCX && r.y === G.FACADE_Y - 40);
+step('через дверь в тамбур', doorCX, -20, r => r.y === -20 && r.floor === 0);
+Object.assign(fp, { x: Math.round(G.VEST_X0 + G.DOOR_U1 - 15), y: G.FACADE_Y - 100, foot: 0 });
+step('сквозь узкое окно не пройти (стоп)', Math.round(G.VEST_X0 + G.DOOR_U1 - 15), -20, r => r.y <= G.FACADE_Y - 18);
 Object.assign(fp, { x: G.VEST_CX, y: -20, foot: 0 });
 step('вход → зал 1 этажа', Math.round(G.VEST_CX), 45, r => r.y === 45 && r.floor === 0);
 step('к забежным ступеням у входа', 40, 45, r => r.x === 40 && r.floor > 0);

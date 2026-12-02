@@ -2,7 +2,7 @@
    Все чертежи и таблицы строятся из data/ теми же функциями, что и сайт: правка данных меняет и альбом.
    Листы, комплекты (марки) и их порядок — в массиве SHEETS внизу. */
 import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from '../js/plans.js';
-import { elecPlan, singleLine, vkPlan1, vkPlan2, barWall, gbPlan, gbBack, gbSection, furnSheet, facadeSign, legendSymbol } from '../js/sheets.js';
+import { elecPlan, singleLine, vkPlan1, vkPlan2, barWall, gbPlan, gbBack, gbSection, furnSheet, facadeSign, transomNode, legendSymbol } from '../js/sheets.js';
 import { SOCKETS, LIGHTS, SWITCHES, GROUPS, PHASES, TOTAL, WARNINGS, PANEL, supply, wiring } from '../js/engineering.js';
 import { BAR_ITEMS, GUEST, TABLES1 } from '../js/bar.js';
 import { AREA1, AREA2, AREA_STORE, m2, H1, W2, D } from '../js/geometry.js';
@@ -10,10 +10,10 @@ import { barLine, counterTop, equipment } from '../data/oborudovanie.js';
 import { furniture, models } from '../data/mebel.js';
 import { fixtures, pipes } from '../data/santehnika.js';
 import { partitions, newDoors, curtains, finishes } from '../data/otdelka.js';
-import { NORMS, NOTES_EM, NOTES_EO, NOTES_VK, QUESTIONS } from './tekst.js';
+import { NORMS, NOTES_EM, NOTES_EO, NOTES_VK, QUESTIONS, PROJECT } from './tekst.js';
 
-const EQ_TV = equipment.find(e => e.kind === 'tv' && e.wall !== 'right') || { z0: 0 };
-const OBJ = { code: 'ПУШ-2026', name: 'Кофейня. Помещение «Пушкинская», 1 и 2 этажи', stage: 'Э' };
+const EQ_TV = equipment.find(e => e.kind === 'tv' && e.wall === 'flight') || { z0: 0 };
+const OBJ = { code: 'ПУШ-2026', name: `${PROJECT.object}. ${PROJECT.address}`, stage: 'Э' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n2 = v => String(Math.round(v * 100) / 100).replace('.', ',');
 const hz = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
@@ -54,7 +54,9 @@ function stamp(sh){
   o += L(65, 15, 185, 15, true) + L(65, 25, 185, 25, true) + L(65, 40, 185, 40, true);
   o += L(135, 25, 135, 55, true) + L(150, 25, 150, 40, true) + L(165, 25, 165, 40, true) + L(135, 30, 185, 30, false);
   o += T(125, 10, sh.code, 5.2, 'middle', 'bold');
-  o += T(125, 21.4, OBJ.name, 3.2);
+  o += T(125, 19, PROJECT.object, 3.2, 'middle', 'bold') + T(125, 23.2, PROJECT.address, 2.7);
+  o += T(160, 48.6, PROJECT.tenant, 3);
+  [[0, PROJECT.author], [4, PROJECT.approver]].forEach(([i, nm]) => { o += T(21, 33.6 + i * 5, nm, 2.5, 'start') + T(60, 33.6 + i * 5, PROJECT.date, 2.2); });
   const tl = wrap(sh.title, 30).slice(0, 4), ty = 47.5 - (tl.length - 1) * 2.1;
   tl.forEach((s, i) => { o += T(100, ty + i * 4.2, s, 3.2); });
   o += T(142.5, 28.6, 'Стадия', 2.3) + T(157.5, 28.6, 'Лист', 2.3) + T(175, 28.6, 'Листов', 2.3);
@@ -178,18 +180,40 @@ const W = 385, Hh = 277, TB = 222;          // рабочее поле и вер
 const SHEETS = [
   { set: null, title: 'Титульный лист', body: () => `
     <div class="title-page">
-      <p class="tp-org">&nbsp;</p>
-      <p class="tp-obj">${esc(OBJ.name)}</p>
+      <p class="tp-org">${esc(PROJECT.tenant)}</p>
+      <p class="tp-obj">${esc(PROJECT.object)}</p>
+      <p class="tp-addr">${esc(PROJECT.address)}</p>
       <h1>Эскизный проект</h1>
       <p class="tp-sub">Перепланировка, расстановка оборудования и мебели, электроснабжение, водоснабжение и канализация</p>
       <p class="tp-code">${OBJ.code}</p>
+      <p class="tp-lease">к ${esc(PROJECT.lease)}</p>
       <div class="tp-sign">
-        <div><b>СОГЛАСОВАНО</b><br>Собственник помещения<br><span class="ln"></span><br><span class="ln s"></span> / <span class="ln m"></span> /<br>«___» ____________ 20___ г.</div>
-        <div><b>УТВЕРЖДАЮ</b><br>Арендатор (заказчик)<br><span class="ln"></span><br><span class="ln s"></span> / <span class="ln m"></span> /<br>«___» ____________ 20___ г.</div>
+        <div><b>СОГЛАСОВАНО</b><br>Арендодатель: ${esc(PROJECT.landlord)}<br>Генеральный директор<br><span class="ln s"></span> / <span class="ln m"></span> /<br>«___» ____________ 20___ г.&nbsp;&nbsp; М. П.</div>
+        <div><b>УТВЕРЖДАЮ</b><br>Арендатор: ${esc(PROJECT.tenant)}<br>Генеральный директор<br><span class="ln s"></span> / ${esc(PROJECT.approverFull)} /<br>«___» ____________ 20___ г.&nbsp;&nbsp; М. П.</div>
       </div>
       <p class="tp-disc">${esc(DISCLAIMER)}</p>
       <p class="tp-year">2026</p>
     </div>` },
+  { set: OBJ.code, title: 'Лист согласования', body: () => {
+      const items = [
+        'Перепланировка 2 этажа: новая стена П1 (санузел), новая дверь Д1 в склад шириной 90, шторы вдоль стены склада.',
+        'Отверстие в площадке лестницы в углу у мойки — для труб воды и канализации и кабеля на 2 этаж.',
+        'Трубы воды и напорной канализации открыто по задней стене 2 этажа на +0,100, в коробе над маршем.',
+        'Открытая проводка ретро-кабелем на керамических изоляторах, без штробления стен; щит ЩР-1 и его место.',
+        'Электроснабжение 3 фазы × 5 кВт = 15 кВт; расчётная нагрузка — по листу ЭМ-5.',
+        'Вывеска «Coffee Exchange» на фасаде над входом; ввод питания сквозь стену над фрамугой.',
+        'LED-дисплей во фрамуге над дверью изнутри — без сверления и без крепления к раме и стеклу.',
+        'Крепление к стенам телевизоров, неоновой надписи (к карнизу штор), светильников и стеллажей.',
+        'Здание — выявленный объект культурного наследия (договор, п. 1.8): работы по фасаду, стенам и перекрытиям — после согласования с органом охраны наследия.',
+      ];
+      const signer = (role, org, name) => `<div class="ag-sign"><b>${role}</b><br>${esc(org)}<br>Генеральный директор<br><br>
+        <span class="ln s"></span> / ${name ? esc(name) : '<span class="ln m"></span>'} /<br>«___» ____________ 20___ г.&nbsp;&nbsp;&nbsp; М. П.</div>`;
+      return blk(0, 0, 385, `<h3>Лист согласования эскизного проекта</h3>
+        <p class="ag-lead">Стороны ${esc(PROJECT.lease)} рассмотрели эскизный проект ${OBJ.code} (${esc(PROJECT.object)}, ${esc(PROJECT.address)}) в составе листов по ведомости и согласовывают решения, перечисленные ниже. Согласование эскиза не заменяет проектную документацию, согласования с надзорными органами и не изменяет условия договора аренды.</p>
+        ${table(['№', 'Решение', 'Согласовано (подпись арендодателя)'], items.map((t, i) => [String(i + 1), t, '']), [10, 285, 90], 'f25 ag')}`, 'notes') +
+        blk(0, 150, 200, `<h4>Замечания арендодателя</h4><div class="ag-lines"><span></span><span></span><span></span><span></span></div>`) +
+        blk(0, 196, 100, signer('АРЕНДОДАТЕЛЬ', PROJECT.landlord, '')) + blk(105, 196, 100, signer('АРЕНДАТОР', PROJECT.tenant, PROJECT.approverFull));
+    } },
   { set: OBJ.code, title: 'Общие данные', body: () => blk(0, 0, 190, `<h3>Ведомость листов</h3>${table(['Обозначение', 'Лист', 'Наименование'], SHEET_LIST(), [34, 12, 144], 'f25')}`) +
       blk(196, 0, 189, `<h3>Ведомость ссылочных документов</h3>${table(['Обозначение', 'Наименование'], NORMS.map(n => [n[0], n[1]]), [50, 139], 'f22')}`) },
   { set: OBJ.code, title: 'Общие указания', body: () => blk(0, 140, 190, notes('Исходные данные', [
@@ -237,11 +261,17 @@ const SHEETS = [
       blk(268, 0, 117, notes('Примечания', ['Размеры — по обмеру владельца 27.11.2026.', 'Кладовка под нижним маршем: часть стенки демонтируется для прохода к бару (см. размер «проход»).', 'Щит ЩР-1 — существующий, положение по фото.']), 'notes') },
   { set: 'АР', title: 'Обмерный план 2 этажа. Перепланировка', body: () => fig(planF2(), { x: 0, y: 0, w: 385, h: TB - 5, title: 'План 2 этажа' }) +
       blk(0, TB + 1, 198, notes('Перепланировка', [...partitions.map(p => `${p.id}: новая стена толщиной ${p.t} см от стенки склада до задней стены — ${p.room}. ${p.entry}.`),
-        ...newDoors.map(d => `${d.id}: новый дверной проём в стенке склада, ширина ${d.width} см.`), ...curtains.map(c => `${c.id}: шторы от пола до потолка вдоль стены склада, два полотна встык у двери.`)]), 'notes') },
+        ...newDoors.map(d => `${d.id}: новый дверной проём в стенке склада, ширина ${d.width} см.`), ...curtains.map(c => `${c.id}: шторы от пола до потолка вдоль стены склада, два полотна встык у двери.`),
+        ...equipment.filter(e => e.floor === 2 && (e.kind === 'neon' || e.kind === 'tv')).map(e => `${e.id}: ${e.name} — ${e.note}.`)]), 'notes') },
   { set: 'АР', title: 'Разрезы А–А и Б–Б', body: () => fig(sectionA(), { x: 0, y: 0, w: 255, h: TB, title: 'Разрез А–А' }) + fig(sectionB(), { x: 262, y: 0, w: 123, h: TB, title: 'Разрез Б–Б' }) },
-  { set: 'АР', title: 'Вывеска на фасаде. Схема размещения', body: () => fig(facadeSign(), { x: 0, y: 0, w: 230, h: TB, title: 'Фасад 1 этажа' }) +
-      blk(238, 0, 147, notes('Вывеска', ['Световая вывеска над входом; размер и мощность — оценка, уточняются по проекту вывески.', 'Питание — группа гр.12 щита ЩР-1 через реле времени KT1, уличная коробка IP65 (Р17).',
-        'Размещение, крепление и внешний вид согласовать с собственником здания и по местным правилам размещения вывесок.', 'Крепление — к несущей стене фасада, не к остеклению тамбура.']), 'notes') },
+  { set: 'АР', title: 'Вход: вывеска «Coffee Exchange» и LED-дисплей во фрамуге', body: () => fig(facadeSign(), { x: 0, y: 0, w: 225, h: TB, title: 'Фасад у входа' }) +
+      fig(transomNode(), { x: 232, y: 0, w: 153, h: 96, title: 'Узел 1' }) +
+      blk(232, 102, 153, notes('Вывеска «Coffee Exchange»', ['Объёмные световые буквы, оранжевые, 2 строки, около 175 × 70 см — оценка по фото владельца; над входом по центру остеклённого блока.',
+        'Питание — гр.12 щита ЩР-1 через реле времени KT1; ввод — сквозь стену над фрамугой в уличную коробку IP65 (Р17) за буквами, не через раму.',
+        'Крепление — к стене фасада. Размещение и вид согласовать с собственником здания и по местным правилам размещения вывесок.']) +
+        notes('LED-дисплей во фрамуге', ['8 модулей 320 × 160 мм: 4 в длину, 2 в высоту — 128 × 32 см, почти во всё стекло фрамуги (стекло ~130 × 45 — оценка, замерить).',
+        'Изнутри, в коробе за стеклом с зазором 1–2 см. Раму и стекло не сверлить и не нагружать: короб держится на распорной штанге между откосами, на опорах или держателях; монтажный скотч — только к откосу, не к стеклу.',
+        'Питание — розетка Р18 (гр.12) на правом откосе тамбура; в коробе контроллер и блоки питания, вентиляционные отверстия, доступ изнутри.'], 4), 'notes small') },
 
   { set: 'ТХ', title: 'Расстановка оборудования бара', body: () => fig(planBar(), { x: 0, y: 0, w: 250, h: TB, title: 'Барная зона 1 этажа, вид сверху' }) +
       blk(256, 0, 129, notes('Примечания', ['Оборудование стоит вдоль задней стены под верхним маршем; порядок слева направо — как в спецификации ТХ.', `Проход бариста между линией бара и гостевым баром — ${Math.round(GUEST.front - GUEST.yBack)} см.`,

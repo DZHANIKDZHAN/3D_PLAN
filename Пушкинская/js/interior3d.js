@@ -375,7 +375,7 @@ export function buildInterior(){
     else if (f.type === 'table' && f.w >= 150) bigTable(t, f.w, f.d, f.h || 75, m);
     else if (f.type === 'table') smallTable(t, f.w, f.d, /колёс/.test(f.name) ? 35 : 55, m, /колёс/.test(f.name));
   }
-  for (const e of EQUIPMENT) if (e.floor === 2) {
+  for (const e of EQUIPMENT) if (e.floor === 2 && e.d) {
     if (e.kind === 'freezer') { freezer(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Ларь', pos: [e.x, e.y, H1 + e.h + 30], cls: 'soft' }); continue; }
     if (e.kind === 'fridge') { fridgeCab(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Холодильный шкаф', pos: [e.x, e.y, H1 + e.h + 25], cls: 'soft' }); continue; }
     kiosk(placed(C2('other'), e.x, e.y, FLOOR2, 270), e.d, e.w, m);

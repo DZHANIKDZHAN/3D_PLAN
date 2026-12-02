@@ -3,7 +3,7 @@
    Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, vk, media).
    Координаты данных — см: X вдоль фасада, Y вглубь, Z от пола своего этажа; в three.js (X·S, Z·S, −Y·S). */
 import * as THREE from 'three';
-import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight } from './geometry.js';
+import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight, VEST_X0, VEST_D, T, DOOR_U0, DOOR_U1, TRANSOM } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { CABLES, laneOf } from './engineering.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
@@ -53,11 +53,43 @@ const queueMat = () => canvasMat(480, 276, (g, w, h) => {
   ['17', '18', '21'].forEach((n, i) => { g.fillStyle = '#d8d6d0'; g.fillText(n, 30, 112 + i * 56); });
   ['14', '15'].forEach((n, i) => { g.fillStyle = '#ffb066'; g.fillText(n, w / 2 + 24, 112 + i * 56); });
 }, .9);
-const signMat = () => canvasMat(560, 200, (g, w, h) => {
-  g.fillStyle = '#17181a'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#ff7a1a'; g.font = 'bold 96px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('КОФЕ', w / 2, h / 2 + 4);
-}, 1.6);
+/* большой телевизор зала 2 этажа: «биржевое табло» кофе */
+const boardMat = () => canvasMat(960, 540, (g, w, h) => {
+  g.fillStyle = '#0d0e10'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ff7a1a'; g.font = '700 64px sans-serif'; g.fillText('Coffee Exchange', 40, 90);
+  g.fillStyle = '#9aa1a6'; g.font = '28px sans-serif'; g.fillText('курс напитков сегодня', 44, 136);
+  [['Эспрессо', 190, '+2,1%'], ['Капучино', 260, '+3,4%'], ['Латте', 280, '−0,8%'], ['Раф', 320, '+1,2%'], ['Матча', 340, '+5,0%']].forEach(([n, p, d], i) => {
+    const y = 210 + i * 64; g.fillStyle = '#eceae4'; g.font = '36px sans-serif'; g.fillText(n, 44, y);
+    g.fillText(`${p} ₽`, 420, y); g.fillStyle = d.startsWith('−') ? '#e05a4f' : '#5fd17a'; g.fillText(d, 620, y);
+  });
+  g.strokeStyle = '#ff7a1a'; g.lineWidth = 5; g.beginPath(); g.moveTo(760, 480);
+  [[790, 440], [820, 456], [850, 380], [880, 400], [920, 300]].forEach(([x, y]) => g.lineTo(x, y)); g.stroke();
+}, 1);
+/* объёмные световые буквы: только буквы, без короба — фон прозрачный */
+function lettersMat(lines, color){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 410;
+  const g = c.getContext('2d'), lh = c.height / lines.length;
+  g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = color; g.shadowBlur = 18;
+  g.font = `600 ${Math.round(lh * .86)}px "Manrope", "Segoe UI", sans-serif`;
+  lines.forEach((t, i) => g.fillText(t, c.width / 2, lh * (i + .52)));
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: .25, side: THREE.DoubleSide, toneMapped: false });   // светятся сами, без тонирования
+}
+/* дисплей во фрамуге: цена и растущий график, как на эскизе владельца */
+const transomMat = () => canvasMat(512, 128, (g, w, h) => {
+  g.fillStyle = '#0b0c0e'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#f4efe6'; g.beginPath(); g.arc(62, 66, 34, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#c58b52'; g.beginPath(); g.arc(62, 62, 24, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#f4efe6'; g.font = '600 30px sans-serif'; g.fillText('Cappuccino', 118, 52);
+  g.fillStyle = '#ff9a40'; g.font = '700 30px sans-serif'; g.fillText('260 ₽', 118, 92);
+  g.strokeStyle = '#ff7a1a'; g.lineWidth = 5; g.beginPath(); g.moveTo(330, 100);
+  [[360, 88], [384, 94], [410, 70], [432, 76], [462, 44], [488, 30]].forEach(([x, y]) => g.lineTo(x, y)); g.stroke();
+  g.beginPath(); g.moveTo(488, 30); g.lineTo(472, 30); g.moveTo(488, 30); g.lineTo(486, 46); g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = 2;
+  for (let c = 1; c < 4; c++) { g.beginPath(); g.moveTo(w * c / 4, 0); g.lineTo(w * c / 4, h); g.stroke(); }
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+}, 1.2);
 
 /* отрезок-цилиндр между двумя точками (в см плана) */
 function seg(parent, a, b, r, m, radial = 8){
@@ -225,8 +257,13 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   for (const e of EQUIPMENT) {
     if (e.kind === 'tv') {
       const g = MD(e.floor), z0 = zW(e.floor, e.z0);
-      const scr = e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
-      if (e.wall !== 'right') {
+      const scr = e.wall === 'front' ? boardMat() : e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
+      if (e.wall === 'front') {                // на стене фасада, экраном в зал
+        boxAt(g, e.x - e.w / 2, e.x + e.w / 2, 0, 4, z0, z0 + e.h, MAT.tvFrame);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
+        pl.rotation.y = Math.PI; pl.position.copy(v3(e.x, 4.05, z0 + e.h / 2)); g.add(pl);
+        labels.push({ floor: 2, cat: 'media', text: 'Телевизор 55″', pos: [e.x, 40, z0 + e.h + 15], cls: 'soft' });
+      } else if (e.wall !== 'right') {
         const yb = e.y ?? back1(e.x);
         boxAt(g, e.x - e.w / 2, e.x + e.w / 2, yb - 4, yb, z0, z0 + e.h, MAT.tvFrame);
         const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
@@ -237,12 +274,27 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
         pl.rotation.y = -Math.PI / 2; pl.position.copy(v3(W1 - 4.05, e.y, z0 + e.h / 2)); g.add(pl);
       }
     }
-    if (e.kind === 'sign') {
-      const g = MD(1), z0 = e.z0;
-      boxAt(g, e.x - e.w / 2, e.x + e.w / 2, e.y - 10, e.y, z0, z0 + e.h, MAT.tvFrame);
-      const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 4) * S, (e.h - 4) * S), signMat());
-      pl.position.copy(v3(e.x, e.y - 10.1, z0 + e.h / 2)); g.add(pl);
-      labels.push({ floor: 1, cat: 'media', text: 'Вывеска', pos: [e.x, e.y - 20, z0 + e.h + 20], cls: 'soft' });
+    if (e.kind === 'sign') {                   // буквы на 4 см от стены, за ними — тонкая подложка-тень
+      const g = MD(1), z0 = e.z0, mat = lettersMat(e.lines || ['КОФЕ'], e.color || '#ff7a1a');
+      for (const d of [4, 3.4]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat); pl.position.copy(v3(e.x, e.y - d, z0 + e.h / 2)); g.add(pl); }
+      labels.push({ floor: 1, cat: 'media', text: 'Вывеска «Coffee Exchange»', pos: [e.x, e.y - 30, z0 + e.h + 25], cls: 'soft' });
+    }
+    if (e.kind === 'neon') {                   // неон на прозрачном акриле перед шторой, подвес на тросиках
+      const g = MD(2), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a');
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat);
+      pl.rotation.y = -Math.PI / 2; pl.position.copy(v3(e.x, e.y, z0 + e.h / 2)); g.add(pl);
+      const L = new THREE.PointLight(0xff8a3a, 3, 0, 2); L.position.copy(v3(e.x - 25, e.y, z0 + e.h / 2)); g.add(L);
+      for (const dy of [-e.w / 2 + 8, e.w / 2 - 8]) seg(g, [e.x + .5, e.y + dy, z0 + e.h], [e.x + .5, e.y + dy, H1 + ceilAt(e.y + dy) - 3], .15, MAT.cord, 4);
+      labels.push({ floor: 2, cat: 'media', text: 'Неон «Coffee Exchange»', pos: [e.x - 30, e.y, z0 + e.h + 22], cls: 'soft' });
+    }
+    if (e.kind === 'transom') {                // короб изнутри за стеклом фрамуги, держится на распорной штанге
+      const g = MD(1), W = e.cols * e.module.w, Hh = e.rows * e.module.h, yg = -VEST_D - T / 2, zc = TRANSOM.z0 + TRANSOM.h / 2;
+      const ys = yg + 1 + (e.gap || 2);
+      boxAt(g, e.x - W / 2 - 2, e.x + W / 2 + 2, ys, ys + e.box, zc - Hh / 2 - 2, zc + Hh / 2 + 2, MAT.tvFrame);
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(W * S, Hh * S), transomMat());
+      pl.position.copy(v3(e.x, ys - .1, zc)); g.add(pl);
+      seg(g, [VEST_X0 + DOOR_U0, ys + e.box / 2, zc + Hh / 2 + 5], [VEST_X0 + DOOR_U1, ys + e.box / 2, zc + Hh / 2 + 5], 1, MAT.cord, 8);
+      labels.push({ floor: 1, cat: 'media', text: 'LED-дисплей 4×2', pos: [e.x, ys + 30, zc + 30], cls: 'soft' });
     }
   }
   const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'flight');

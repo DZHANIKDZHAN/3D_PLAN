@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOOR_U1, F1, back1, SW, R, RISERS, LOW_N, LOW_L,
+import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOOR_U1, TRANSOM, ENTRY_H, FRAME, FACADE_Y, F1, back1, SW, R, RISERS, LOW_N, LOW_L,
   UP_N, D2, LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, partTop, windPoly, W2, LEN2, DEPTH2, STORE_X, STORE_Y, RAIL_X,
   slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
   BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt } from './geometry.js';
@@ -117,6 +117,7 @@ const mat = {
   frame: new THREE.MeshStandardMaterial({ color:0xf5f5f2, roughness:.5 }),
   dark: new THREE.MeshStandardMaterial({ color:0x25292d, roughness:.55, metalness:.4 }),
   ghost: new THREE.MeshStandardMaterial({ color:0x9aa3a8, transparent:true, opacity:.13, depthWrite:false }),
+  street: new THREE.MeshStandardMaterial({ map:tileTexture('#8d8a84', '#6f6c67'), roughness:.8 }),
   led: new THREE.MeshStandardMaterial({ color:0xffc061, emissive:0xffb347, emissiveIntensity:2.2 }),
   person: new THREE.MeshStandardMaterial({ color:0x7d8a93, roughness:.8 }),
   panel: new THREE.MeshStandardMaterial({ color:0xd9dde0, roughness:.5, metalness:.2 }),
@@ -254,7 +255,14 @@ function buildScene(){
   sp.s1.forEach(w => wall(w, g1, true));
   const cap = box(VEST_X0-T, VEST_X1+T, -VEST_D-T, 0, H1-SLAB, H1, mat.wall, g1, { edges:false });
   addShell(cap, g1, new THREE.Vector3(0,1,0), new THREE.Vector3(VEST_CX*S, H1*S, (VEST_D/2)*S));
-  box(VEST_X0+DOOR_U0, VEST_X0+DOOR_U1, -VEST_D-T/2-1.5, -VEST_D-T/2+1.5, 0, D.vestibule.doorHeight, mat.glass, g1, { edges:false });
+  /* вход: остеклённый блок — дверь слева, узкое окно справа, фрамуга над ними (фото владельца 03.12.2026) */
+  { const x0 = VEST_X0+DOOR_U0, x1 = VEST_X0+DOOR_U1, xd = x0 + D.vestibule.doorWidth, yg = -VEST_D-T/2;
+    box(x0, x1, yg-1, yg+1, 0, ENTRY_H, mat.glass, g1, { edges:false });
+    for (const [a, b] of [[x0, x0+FRAME], [xd-FRAME/2, xd+FRAME/2], [x1-FRAME, x1]]) box(a, b, yg-3, yg+3, 0, ENTRY_H, mat.dark, g1, { edges:false });
+    for (const z of [TRANSOM.z0-FRAME, ENTRY_H-FRAME]) box(x0, x1, yg-3, yg+3, z, z+FRAME, mat.dark, g1, { edges:false });
+    box(xd-14, xd-11, yg-7, yg-4, 80, 150, mat.dark, g1, { edges:false });          // ручка-скоба
+    // улица перед входом: тротуар, по нему можно выйти из прогулки и посмотреть на фасад
+    box(-160, W1+160, FACADE_Y-320, -T, -4, 0, mat.street, g1, { edges:false }); }
   for (let k = 1; k <= WIND_N; k++) {
     const wg = new THREE.ExtrudeGeometry(new THREE.Shape(windPoly(k).map(([x,y]) => new THREE.Vector2(x*S, y*S))), { depth:k*R*S, bevelEnabled:false });
     wg.rotateX(-Math.PI/2);
@@ -372,6 +380,7 @@ const VIEWS = {
   top:      { pos:[LEN2/2, DEPTH2/2-16, 2300], tgt:[LEN2/2, DEPTH2/2, 300], floor2:true },
   top1:     { pos:[W1*0.58, DEPTH2*0.42, 1250], tgt:[W1*0.58, DEPTH2*0.47, 0], floor2:false },
   entry:    { pos:[VEST_CX, -VEST_D+11, 160], tgt:[VEST_CX+9, 320, 150], floor2:true },
+  street:   { pos:[VEST_CX+40, FACADE_Y-430, 190], tgt:[VEST_CX, FACADE_Y, 250], floor2:true, cut:false },   // фасад не прятать: видна вывеска
   under:    { pos:[W1-40, Y_CUT-30, 150], tgt:[SW/2, (Y_CUT+back1(0))/2+10, 85], floor2:true },
   hall2:    { pos:[STORE_X-35, DEPTH2*0.42, H1+160], tgt:[(SW+RAIL_X)/2+5, DEPTH2*0.44, H1+105], floor2:true },
 };
@@ -379,7 +388,7 @@ let tween = null;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function goTo(name, instant=false){
   const v = VIEWS[name]; if (!v) return;
-  $('t-floor2').checked = v.floor2; applyToggles();
+  $('t-floor2').checked = v.floor2; $('t-cut').checked = v.cut !== false; applyToggles();
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === name));
   const to = { p:v3(v.pos), t:v3(v.tgt) };
   if (name === 'overview' && camera.aspect < 1.3) to.p.sub(to.t).multiplyScalar(Math.min(2.2, 1.3 / camera.aspect)).add(to.t);
@@ -767,7 +776,7 @@ function renderF2List(){
   const rows = [...groups.values()].map(({ f, n }) =>
     `<li>${title(f)}, ${f.w} × ${f.d}${f.h ? ` × ${f.h}` : ''}${n > 1 ? ` · ${n} шт.` : ''}`
     + `${f.type === 'shelf' || !f.model && f.type !== 'shelf' ? est(f.type === 'shelf' ? 'оценка' : 'модель не выбрана') : ''}</li>`);
-  for (const e of EQUIPMENT) if (e.floor === 2) rows.push(`<li><b>${e.name}</b> ${e.note || ''} — ${e.w} × ${e.d}${est('размер примерный')}</li>`);
+  for (const e of EQUIPMENT) if (e.floor === 2 && e.d) rows.push(`<li><b>${e.name}</b> ${e.note || ''} — ${e.w} × ${e.d}${est('размер примерный')}</li>`);
   rows.push(`<li><b>Подушка в круглом окне</b> — чтобы сидеть на окне</li>`);
   for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа. Вход ${p.entry || '— уточнить'}</li>`);
   for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}</li>`);

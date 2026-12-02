@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612030240">
+<link rel="stylesheet" href="css/style.css?v=202612030252">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -44,6 +44,7 @@
             <button type="button" id="v-overview" data-view="overview" class="on">Общий вид</button>
             <button type="button" id="v-top" data-view="top">Сверху</button>
             <button type="button" id="v-top1" data-view="top1">1 этаж сверху</button>
+            <button type="button" id="v-street" data-view="street">С улицы</button>
             <button type="button" id="v-entry" data-view="entry">От входа</button>
             <button type="button" id="v-under" data-view="under">Под лестницей</button>
             <button type="button" id="v-hall2" data-view="hall2">В зале 2 этажа</button>
@@ -69,6 +70,7 @@
             <div class="fp-cross"></div>
             <div class="fp-top">
               <div class="fp-btns">
+                <button type="button" data-spot="street"><span class="lg">На улицу</span><span class="sm">Улица</span></button>
                 <button type="button" data-spot="entry"><span class="lg">К входу</span><span class="sm">Вход</span></button>
                 <button type="button" data-spot="bar"><span class="lg">За барную стойку</span><span class="sm">Бар</span></button>
                 <button type="button" data-spot="hall2"><span class="lg">В зал 2 этажа</span><span class="sm">2 этаж</span></button>
@@ -168,8 +170,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030240","./js/eng3d.js":"./js/eng3d.js?v=202612030240","./js/engineering.js":"./js/engineering.js?v=202612030240","./js/geometry.js":"./js/geometry.js?v=202612030240","./js/interior3d.js":"./js/interior3d.js?v=202612030240","./js/plans.js":"./js/plans.js?v=202612030240","./js/sheets.js":"./js/sheets.js?v=202612030240","./js/walk-zones.js":"./js/walk-zones.js?v=202612030240","./data/elektrika.js":"./data/elektrika.js?v=202612030240","./data/mebel.js":"./data/mebel.js?v=202612030240","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030240","./data/otdelka.js":"./data/otdelka.js?v=202612030240","./data/razmery.js":"./data/razmery.js?v=202612030240","./data/santehnika.js":"./data/santehnika.js?v=202612030240"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030252","./js/eng3d.js":"./js/eng3d.js?v=202612030252","./js/engineering.js":"./js/engineering.js?v=202612030252","./js/geometry.js":"./js/geometry.js?v=202612030252","./js/interior3d.js":"./js/interior3d.js?v=202612030252","./js/plans.js":"./js/plans.js?v=202612030252","./js/sheets.js":"./js/sheets.js?v=202612030252","./js/walk-zones.js":"./js/walk-zones.js?v=202612030252","./data/elektrika.js":"./data/elektrika.js?v=202612030252","./data/mebel.js":"./data/mebel.js?v=202612030252","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030252","./data/otdelka.js":"./data/otdelka.js?v=202612030252","./data/razmery.js":"./data/razmery.js?v=202612030252","./data/santehnika.js":"./data/santehnika.js?v=202612030252"}}
 </script>
-<script type="module" src="js/app.js?v=202612030240"></script>
+<script type="module" src="js/app.js?v=202612030252"></script>
 </body>
 </html>

@@ -15,8 +15,13 @@ export const VEST_X0 = D.vestibule.fromLeft;
 export const VEST_X1 = W1 - D.vestibule.toRight;
 export const VEST_D = D.vestibule.depth;
 export const VEST_CX = (VEST_X0 + VEST_X1) / 2;
-export const DOOR_U0 = (VEST_X1 - VEST_X0 - D.vestibule.doorWidth) / 2;   // от левого края тамбура
-export const DOOR_U1 = DOOR_U0 + D.vestibule.doorWidth;
+export const GLAZE_W = D.vestibule.glazingWidth ?? D.vestibule.doorWidth;   // остеклённый блок: дверь + узкое окно справа
+export const DOOR_U0 = (VEST_X1 - VEST_X0 - GLAZE_W) / 2;                 // от левого края тамбура
+export const DOOR_U1 = DOOR_U0 + GLAZE_W;
+export const FRAME = D.vestibule.frame ?? 5;
+export const TRANSOM = { z0: D.vestibule.doorHeight + FRAME, h: D.vestibule.transomHeight ?? 0 };   // стекло фрамуги над дверью
+export const ENTRY_H = TRANSOM.z0 + TRANSOM.h + FRAME;                     // высота проёма с фрамугой
+export const FACADE_Y = -VEST_D - T;                                        // наружная грань фасада у входа
 export const BACK_W = D.floor1.backWall ?? W1;   // задняя стена (под верхним маршем)
 export const F1 = [[0,0],[VEST_X0,0],[VEST_X0,-VEST_D],[VEST_X1,-VEST_D],[VEST_X1,0],[W1,0],[BACK_W,R1],[0,L1]];
 export const F1_DOOR_WALL = 2, F1_PARTY_WALL = 5;   // номера стен контура: фасад тамбура, стена к соседям
@@ -109,7 +114,7 @@ export function buildSpec(){
   const s1 = contour(F1).map((w,i) => {
     const L = segLen(w);
     return { ...w, L, z0:0, t:T, prof: rectProfile(L, w.extA, w.extB, i === F1_PARTY_WALL ? H1 - SLAB : H1),
-      openings: i === F1_DOOR_WALL ? [{ kind:'door', u0:DOOR_U0, u1:DOOR_U1, v1:D.vestibule.doorHeight }] : [] };
+      openings: i === F1_DOOR_WALL ? [{ kind:'door', u0:DOOR_U0, u1:DOOR_U1, v1:ENTRY_H }] : [] };
   });
   const s2 = contour(F2).map((w,i) => {
     const L = segLen(w);

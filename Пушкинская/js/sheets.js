@@ -3,7 +3,7 @@
    Всё строится из data/ через geometry.js, bar.js и engineering.js. Без 3D — можно звать из тестов.
    Обозначения на планах — по ГОСТ 21.210-2014, на схеме — по ГОСТ 2.702/2.755 (эскиз, расшифровка в легенде). */
 import { W1, L1, T, F1, back1, SW, RAIL_X, FLIGHT_Y, LEN2, DEPTH2, H1, BACK_W, U_LOW, U_HIGH, LAND_Z, STAIR_T,
-  slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X } from './geometry.js';
+  slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X, DOOR_U0, DOOR_U1, TRANSOM, ENTRY_H, FRAME, FACADE_Y } from './geometry.js';
 import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym } from './plans.js';
 import { BAR_ITEMS, GUEST, TOP_ITEMS } from './bar.js';
 import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, CABLES, laneOf, edgeKeyOf, supply, wiring } from './engineering.js';
@@ -164,20 +164,24 @@ function lightTreeS(floor){
 function tvS(fs){
   let o = '';
   const yTv = e => e.y ?? back1(e.x);                     // задняя сторона телевизора-меню
-  for (const e of EQUIPMENT) if (e.kind === 'tv') {
+  for (const e of EQUIPMENT) if (e.kind === 'tv' && e.floor === 1) {
     if (e.wall !== 'right') o += rectS(e.x - e.w / 2, yTv(e) - 5, e.x + e.w / 2, yTv(e), 'tvR');
     else o += rectS(W1 - 8, e.y - e.w / 2, W1 - 3, e.y + e.w / 2, 'tvR');
   }
-  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall !== 'right');
+  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'flight');
   if (tv.length) o += textS((tv[0].x + tv.at(-1).x) / 2, yTv(tv[0]) - 16, `ТВ-меню 43″ ×${tv.length} на раме, низ ${hz(tv[0].z0)}`, 'tvT', fs * .5);
-  const q = EQUIPMENT.find(e => e.kind === 'tv' && e.wall === 'right');
+  const q = EQUIPMENT.find(e => e.kind === 'tv' && e.floor === 1 && e.wall === 'right');
   if (q) o += textS(W1 - 14, q.y, `ТВ очереди, низ ${hz(q.z0)}`, 'tvT', fs * .5, { rot: -90 });
   return o;
 }
 function signS(fs){
   let o = '';
   for (const e of EQUIPMENT) if (e.kind === 'sign')
-    o += rectS(e.x - e.w / 2, e.y - 3, e.x + e.w / 2, e.y + 3, 'sign') + textS(e.x, e.y - 12, `вывеска ${e.w}×${e.h}, низ ${hz(e.z0)}`, 'sub', fs * .55);
+    o += rectS(e.x - e.w / 2, e.y - 4, e.x + e.w / 2, e.y, 'sign') + textS(e.x, e.y - 14, `вывеска «Coffee Exchange» ${e.w}×${e.h}, низ ${hz(e.z0)}`, 'sub', fs * .55);
+  for (const e of EQUIPMENT) if (e.kind === 'transom') {
+    const W = e.cols * e.module.w, ys = -VEST_D - T / 2 + 1 + (e.gap || 2);
+    o += rectS(e.x - W / 2, ys, e.x + W / 2, ys + e.box, 'tvR') + textS(e.x, ys + e.box + 8, `LED-дисплей ${e.cols}×${e.rows}, изнутри`, 'tvT', fs * .45);
+  }
   return o;
 }
 function panelS(floor, fs){
@@ -194,7 +198,7 @@ export function elecPlan(floor, mode){
   if (floor === 1) {
     const fs = 11;
     box = [-100, W1 + 110, -140, L1 + 60];
-    b = gridS(box[0], box[1], box[2], box[3], 100) + polyS(F1, 'fl') + `<g class="faint">${stairS(false, fs, 'e' + mode + 1)}</g>`;
+    b = gridS(box[0], box[1], box[2], box[3], 100) + polyS(F1, 'fl') + `<g class="faint">${stairS(false, fs, 'e' + mode + 1, 'lower')}</g>`;
     sp.s1.forEach(w => { b += wallPolys(w); }); b += wallPolys(sp.part);
     b += `<g class="faint">${barS(fs, false)}</g>`;
     b += mode === 'eo' ? lightTreeS(1) + lightsS(1, fs, true) + switchesS(1, fs) : cablesS(1, fs) + tvS(fs) + signS(fs) + socketsS(1, fs);
@@ -204,7 +208,7 @@ export function elecPlan(floor, mode){
   const fs = 20;
   box = [-150, LEN2 + 150, -70, DEPTH2 + 60];
   b = gridS(box[0], box[1], box[2], box[3], 100) + polyS(slabPoly(), 'fl');
-  b += rectS(SW, 0, RAIL_X, FLIGHT_Y, 'vd') + `<g class="faint">${stairS(false, fs, 'e' + mode + 2)}</g>` + lineS(RAIL_X, 0, RAIL_X, FLIGHT_Y, 'rail');
+  b += rectS(SW, 0, RAIL_X, FLIGHT_Y, 'vd') + `<g class="faint">${stairS(false, fs, 'e' + mode + 2, 'upper')}</g>` + lineS(RAIL_X, 0, RAIL_X, FLIGHT_Y, 'rail');
   sp.s2.forEach(w => { b += wallPolys(w); }); sp.inner.forEach(w => { b += wallPolys(w); });
   b += `<g class="faint">${hall2S(fs, sp.wx, { pipes: false, lights: false })}</g>`;
   b += mode === 'eo' ? lightTreeS(2) + lightsS(2, fs, true) + switchesS(2, fs) : cablesS(2, fs) + socketsS(2, fs);
@@ -329,7 +333,7 @@ function pipesS(floor, fs, labels = true){
 export function vkPlan2(){
   const fs = 20, sp = buildSpec();
   let b = gridS(-150, LEN2 + 150, -60, DEPTH2 + 60, 100) + polyS(slabPoly(), 'fl');
-  b += rectS(SW, 0, RAIL_X, FLIGHT_Y, 'vd') + `<g class="faint">${stairS(false, fs, 'v2')}</g>` + lineS(RAIL_X, 0, RAIL_X, FLIGHT_Y, 'rail');
+  b += rectS(SW, 0, RAIL_X, FLIGHT_Y, 'vd') + `<g class="faint">${stairS(false, fs, 'v2', 'upper')}</g>` + lineS(RAIL_X, 0, RAIL_X, FLIGHT_Y, 'rail');
   sp.s2.forEach(w => { b += wallPolys(w); }); sp.inner.forEach(w => { b += wallPolys(w); });
   b += `<g class="faint">${hall2S(fs, sp.wx, { pipes: false, lights: false })}</g>`;
   b += pipesS(2, fs) + engS(2, fs);
@@ -355,7 +359,7 @@ export function vkPlan1(){
 }
 
 /* ---------- развёртка задней стены бара (вид из зала): X — вдоль стены, вверх — высота ---------- */
-const TV_Z0 = EQUIPMENT.find(e => e.kind === 'tv' && e.wall !== 'right')?.z0 ?? 0;
+const TV_Z0 = EQUIPMENT.find(e => e.kind === 'tv' && e.wall === 'flight')?.z0 ?? 0;
 export function barWall(){
   const fs = 9, box = [-40, BACK_W + 110, -36, 390];
   const soff = x => x < SW ? LAND_Z - STAIR_T : U_LOW + (x - SW) / (W1 - SW) * (U_HIGH - U_LOW);
@@ -366,7 +370,7 @@ export function barWall(){
   b += textS(SW + 150, (U_LOW + U_HIGH) / 2 + 14, 'низ верхнего марша', 'sub', fs * .7, { rot: -Math.atan2(U_HIGH - U_LOW, W1 - SW) * 180 / Math.PI });
   for (const it of BAR_ITEMS) b += rectS(it.x0, 0, it.x1, it.h, 'eq') + textS((it.x0 + it.x1) / 2, it.h / 2, it.id, 'lbl in', fs * .75);
   for (const c of TOP_ITEMS) if (c.z0) b += rectS(c.x0, c.z0, c.x1, c.z0 + (c.h || 30), 'teq');
-  for (const e of EQUIPMENT) if (e.kind === 'tv' && e.wall !== 'right') b += rectS(e.x - e.w / 2, e.z0, e.x + e.w / 2, e.z0 + e.h, 'tvR') + textS(e.x, e.z0 + e.h / 2, e.id, 'lbl in', fs * .7);
+  for (const e of EQUIPMENT) if (e.kind === 'tv' && e.wall === 'flight') b += rectS(e.x - e.w / 2, e.z0, e.x + e.w / 2, e.z0 + e.h, 'tvR') + textS(e.x, e.z0 + e.h / 2, e.id, 'lbl in', fs * .7);
   b += lineS(4, 200, BACK_W - 4, 200, 'cab');
   for (const s of SOCKETS) if (s.floor === 1 && (s.y > back1(s.x) - 8 || s.mount === 'flight')) {
     b += lineS(s.x, 200, s.x, s.z + 4, 'cab');
@@ -511,25 +515,61 @@ export function furnSheet(){
   return svgDoc('fv', -20, W + 20, y - 34, top, fs, b, 'Мебель — виды');
 }
 
-/* ---------- вывеска на фасаде (условно) ---------- */
+/* ---------- вход и вывеска на фасаде: дверь, узкое окно справа, фрамуга с LED-дисплеем, буквы над входом ---------- */
 export function facadeSign(){
-  const fs = 10, sg = EQUIPMENT.find(e => e.kind === 'sign');
-  const box = [-60, W1 + 80, -40, H1 + 50];
-  const dw = D.vestibule.doorWidth, dh = D.vestibule.doorHeight, dx0 = (VEST_X0 + VEST_X1) / 2 - dw / 2;
+  const fs = 10, sg = EQUIPMENT.find(e => e.kind === 'sign'), tr = EQUIPMENT.find(e => e.kind === 'transom');
+  const x0 = VEST_X0 + DOOR_U0, x1 = VEST_X0 + DOOR_U1, xd = x0 + D.vestibule.doorWidth, fr = FRAME;
+  const top = sg ? sg.z0 + sg.h + 40 : H1, box = [-60, W1 + 90, -40, Math.max(H1, top) + 30];
   let b = gridS(box[0], box[1], 0, box[3], 50) + lineS(box[0], 0, box[1], 0, 'thin');
-  b += rectS(-T, 0, W1 + T, H1, 'facade') + rectS(VEST_X0, 0, VEST_X1, H1 - 40, 'fl');
-  b += rectS(dx0, 0, dx0 + dw, dh, 'vglass') + textS(dx0 + dw / 2, dh / 2, 'вход', 'sub', fs * .8);
+  b += rectS(-T, 0, W1 + T, Math.max(H1, top) - 10, 'facade');
+  b += rectS(x0, 0, x1, ENTRY_H, 'frameR');                                                 // рама блока
+  b += rectS(x0 + fr, 0, xd - fr / 2, TRANSOM.z0 - fr, 'vglass');                          // дверь
+  b += rectS(xd + fr / 2, 0, x1 - fr, TRANSOM.z0 - fr, 'vglass');                          // узкое окно справа
+  b += rectS(x0 + fr, TRANSOM.z0, x1 - fr, ENTRY_H - fr, 'vglass');                        // фрамуга
+  b += rectS(xd - 14, 80, xd - 11, 150, 'frameR');                                         // ручка
+  b += textS((x0 + xd) / 2, 110, 'дверь', 'sub', fs * .8) + textS((xd + x1) / 2, 110, 'окно', 'sub', fs * .7, { rot: -90 });
+  if (tr) {
+    const W = tr.cols * tr.module.w, Hh = tr.rows * tr.module.h, zc = TRANSOM.z0 + TRANSOM.h / 2, sx = tr.x - W / 2, sz = zc - Hh / 2;
+    for (let r = 0; r < tr.rows; r++) for (let c = 0; c < tr.cols; c++) b += rectS(sx + c * tr.module.w, sz + r * tr.module.h, sx + (c + 1) * tr.module.w, sz + (r + 1) * tr.module.h, 'scr');
+    b += textS(tr.x, zc, `LED ${tr.cols}×${tr.rows}`, 'scrT', fs * .8);
+    b += dimS(sx, sz, sx + W, sz, -9, W, fs * .8) + dimS(x1 + 6, TRANSOM.z0, x1 + 6, ENTRY_H - fr, -8, TRANSOM.h, fs * .75, true);
+    b += textS(x1 + 20, zc + 12, 'узел 1', 'secT', fs * .8, { anchor: 'start' }) + lineS(x1 - 2, zc, x1 + 18, zc + 8, 'thin');
+  }
   if (sg) {
-    b += rectS(sg.x - sg.w / 2, sg.z0, sg.x + sg.w / 2, sg.z0 + sg.h, 'sign') + textS(sg.x, sg.z0 + sg.h / 2, 'ВЫВЕСКА', 'lbl in', fs);
+    const lines = sg.lines || ['ВЫВЕСКА'], lh = sg.h / lines.length;
+    lines.forEach((t, i) => { b += textS(sg.x, sg.z0 + sg.h - lh * (i + .5), t, 'signT', lh * .82); });
+    b += rectS(sg.x - sg.w / 2, sg.z0, sg.x + sg.w / 2, sg.z0 + sg.h, 'dash');
     b += dimS(sg.x - sg.w / 2, sg.z0 + sg.h, sg.x + sg.w / 2, sg.z0 + sg.h, 12, sg.w, fs) + dimS(sg.x + sg.w / 2, sg.z0, sg.x + sg.w / 2, sg.z0 + sg.h, -12, sg.h, fs);
     b += dimS(0, sg.z0 + sg.h + 30, sg.x - sg.w / 2, sg.z0 + sg.h + 30, 0, cm(sg.x - sg.w / 2), fs);
-    b += dimS(sg.x - sg.w / 2 - 20, 0, sg.x - sg.w / 2 - 20, sg.z0, 0, sg.z0, fs);
-    b += plineS([[W1 - 60, 200], [W1 - 60, sg.z0 + sg.h / 2], [sg.x + sg.w / 2, sg.z0 + sg.h / 2]], 'cab');
-    b += textS(W1 - 55, 230, 'питание гр.12 через реле времени KT1', 'skT', fs * .6, { anchor: 'start', rot: -90 });
+    b += dimS(sg.x - sg.w / 2 - 22, 0, sg.x - sg.w / 2 - 22, sg.z0, 0, sg.z0, fs);
   }
-  b += dimS(0, 0, W1, 0, -24, cm(W1), fs);
-  b += textS(box[0] + 4, H1 + 30, 'Фасад 1 этажа условно: фактический фасад, материалы и крепление вывески — по обмеру и согласованию с собственником', 'sub', fs * .7, { anchor: 'start' });
-  return svgDoc('fs', ...box, fs, b, 'Вывеска на фасаде');
+  b += dimS(x0, 0, xd, 0, -14, D.vestibule.doorWidth, fs * .85, true) + dimS(xd, 0, x1, 0, -14, dec(x1 - xd), fs * .85, true) + dimS(x0, 0, x1, 0, -28, dec(x1 - x0), fs * .85, true);
+  b += dimS(x0 - 8, 0, x0 - 8, TRANSOM.z0 - fr, 8, D.vestibule.doorHeight, fs * .8, true);
+  b += textS(box[0] + 4, box[3] - 14, 'Фасад у входа условно; размеры блока входа и вывески — оценка по фото владельца, замерить', 'sub', fs * .7, { anchor: 'start' });
+  return svgDoc('fs', ...box, fs, b, 'Вход и вывеска на фасаде');
+}
+/* узел 1: разрез по фрамуге — стекло в раме, за ним короб дисплея на распорной штанге; улица слева */
+export function transomNode(){
+  const fs = 4, tr = EQUIPMENT.find(e => e.kind === 'transom');
+  const yOut = FACADE_Y, yIn = -VEST_D, yg = -VEST_D - T / 2, fr = FRAME;
+  const z0 = TRANSOM.z0 - 25, z1 = ENTRY_H + 25, box = [yOut - 30, yIn + 30, z0 - 10, z1 + 12];
+  let b = gridS(box[0], box[1], z0, z1, 10);
+  b += rectS(yOut, ENTRY_H, yIn, z1, 'w') + textS((yOut + yIn) / 2, z1 - 8, 'стена над проёмом', 'onDark', fs * .9);
+  b += rectS(yg - 3, TRANSOM.z0 - fr, yg + 3, TRANSOM.z0, 'frameR') + rectS(yg - 3, ENTRY_H - fr, yg + 3, ENTRY_H, 'frameR');
+  b += lineS(yg, TRANSOM.z0, yg, ENTRY_H - fr, 'glass') + lineS(yg, z0, yg, TRANSOM.z0 - fr, 'glass');
+  if (tr) {
+    const Hh = tr.rows * tr.module.h, zc = TRANSOM.z0 + TRANSOM.h / 2, ys = yg + 1 + (tr.gap || 2);
+    b += rectS(ys, zc - Hh / 2 - 2, ys + tr.box, zc + Hh / 2 + 2, 'tvR') + lineS(ys, zc - Hh / 2, ys, zc + Hh / 2, 'led');
+    b += `<circle class="frameR" cx="${r1(ys + tr.box / 2)}" cy="${r1(-(zc + Hh / 2 + 5))}" r="1.4"/>`;
+    b += dimS(yg, zc - Hh / 2 - 6, ys, zc - Hh / 2 - 6, 0, tr.gap || 2, fs * .9) + dimS(ys, zc + Hh / 2 + 10, ys + tr.box, zc + Hh / 2 + 10, 0, tr.box, fs * .9);
+    b += dimS(ys + tr.box + 3, zc - Hh / 2, ys + tr.box + 3, zc + Hh / 2, -4, Hh, fs * .9);
+    b += textS(ys + tr.box + 6, zc + Hh / 2 + 6, 'распорная штанга между откосами', 'sub', fs * .8, { anchor: 'start' });
+    b += textS(ys + tr.box + 6, zc - 4, 'короб: модули, контроллер, БП', 'sub', fs * .8, { anchor: 'start' });
+  }
+  b += textS(yOut - 4, z0 + 8, 'улица', 'sub', fs, { anchor: 'end' }) + textS(yIn + 4, z0 + 8, 'тамбур', 'sub', fs, { anchor: 'start' });
+  b += textS(yg - 5, (TRANSOM.z0 + ENTRY_H) / 2, 'стекло фрамуги', 'sub', fs * .8, { anchor: 'end' });
+  b += textS(yg - 5, TRANSOM.z0 - fr - 6, 'рама — не сверлить', 'dt q', fs * .8, { anchor: 'end' });
+  return svgDoc('tn', ...box, fs, b, 'Узел 1: дисплей во фрамуге');
 }
 
 /* ---------- легенда: знаки для листа «Условные обозначения» ---------- */
