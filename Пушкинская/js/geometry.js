@@ -2,6 +2,7 @@
    этот файл используют и сайт, и тесты (node tests/*.test.mjs).
    Единицы — сантиметры. Оси: X вдоль фасада, Y вглубь, Z вверх. */
 import * as D from '../data/razmery.js';
+import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
 
 export { D };
 export const T = D.drawing.wall, SLAB = D.drawing.slab;
@@ -118,8 +119,19 @@ export function buildSpec(){
   const profA = [[0,0],[STORE_Y,0],[STORE_Y,ceilAt(STORE_Y)]];
   if (P.slope > 0 && P.slope < STORE_Y) profA.push([P.slope, P.ceil]);
   profA.push([0, ceilAt(0)]);
+  // перепланировка 2 этажа (data/otdelka.js): двери в стенке склада со стороны зала и новые стены
+  const storeDoors = NEW_DOORS.filter(d => d.floor === 2 && d.wall === 'склад-зал')
+    .map(d => ({ kind:'door', u0:d.from, u1:d.from + d.width, v1:D.store.doorHeight }));
+  const parts2 = PARTITIONS.filter(p => p.floor === 2).map(p => {
+    const y0 = p.y0, y1 = typeof p.y1 === 'number' ? p.y1 : back2(p.x), L = y1 - y0, ys = DEPTH2 - P.slope;
+    const prof = [[0,0],[L,0],[L,ceilAt(y1)]];
+    if (P.slope > 0 && ys > y0 && ys < y1) prof.push([ys - y0, P.ceil]);
+    prof.push([0, ceilAt(y0)]);
+    return { a:[p.x,y0], b:[p.x,y1], extA:0, extB:0, L, z0:H1, t:p.t, prof, openings:[] };
+  });
   const inner = [
-    { a:[STORE_X,0], b:[STORE_X,STORE_Y], extA:0, extB:0, L:STORE_Y, z0:H1, t:STORE_T, prof:profA, openings:[] },
+    { a:[STORE_X,0], b:[STORE_X,STORE_Y], extA:0, extB:0, L:STORE_Y, z0:H1, t:STORE_T, prof:profA, openings:storeDoors },
+    ...parts2,
     { a:[STORE_X,STORE_Y], b:[LEN2,STORE_Y], extA:0, extB:0, L:LEN2-STORE_X, z0:H1, t:STORE_T,
       prof: rectProfile(LEN2-STORE_X, 0, 0, ceilAt(STORE_Y)),
       openings:[{ kind:'door', u0:D.store.doorFrom, u1:D.store.doorFrom + D.store.doorWidth, v1:D.store.doorHeight }] },

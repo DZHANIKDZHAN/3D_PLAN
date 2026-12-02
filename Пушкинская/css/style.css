@@ -184,6 +184,8 @@ body{margin:0}
 .plan .wn{fill:var(--warn);fill-opacity:.85}
 .plan .pipe{stroke:#1f6fd1;stroke-width:2;stroke-dasharray:10 5;fill:none;vector-effect:non-scaling-stroke}
 .plan text.ft{fill:#3b2a14}
+.plan .curt{stroke:#c0202c;stroke-width:2.6;fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.plan text.curtT{fill:#c0202c}
 .bar-list{margin:10px 0 4px}
 .bar-list b{font-weight:600}
 .bar-list .est{font:500 12px var(--f-mono);color:var(--warn);background:var(--warn-soft);padding:0 6px;border-radius:5px}

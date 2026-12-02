@@ -9,7 +9,7 @@ import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES, pipes as PIPES } from '../data/santehnika.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
-import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
+import { partitions as PARTITIONS, newDoors as NEW_DOORS, curtains as CURTAINS } from '../data/otdelka.js';
 import { BAR_ITEMS, BAR_LEN, BAR_GAP, EQ_FRONT, GUEST, frontOf } from './bar.js';
 
 /* щит и ввод коммуникаций на плане нужного этажа */
@@ -267,7 +267,7 @@ export function elevGuest(){
   return svgDoc('barf', minX, maxX, minY, maxY, fs, b, 'Гостевой бар, вид от гостей');
 }
 
-export function planF1(){
+export function planF1(opts = {}){     // opts.noBar — без оборудования бара (подложка для конструктора)
   const fs = 12, sp = buildSpec(), VBX1 = W1 + 256, cx = (SW + W1) / 2;
   let b = gridS(-170, VBX1 - 10, -250, L1 + 53, 100);
   b += polyS(F1, 'fl');
@@ -286,7 +286,7 @@ export function planF1(){
   }
   b += dimS(CLOSET_X + CLOSET_T, Y_CUT, CLOSET_X + CLOSET_T, back1(CLOSET_X), 30, `проход ${cm(back1(CLOSET_X) - Y_CUT)}`, fs*.85);
   b += textS(CLOSET_X/2, (WIND_Y + Y_CUT)/2 + 2, 'кладовка', 'sub', fs*.8, { rot:-90 });
-  b += barS(fs, false);
+  if (!opts.noBar) b += barS(fs, false);
   b += engS(1, fs);
   b += dimS(0, WIND_Y + 14, CLOSET_X, WIND_Y + 14, 0, cm(CLOSET_X), fs) + dimS(CLOSET_X, WIND_Y + 14, CLOSET_X + CLOSET_T, WIND_Y + 14, -14, cm(CLOSET_T), fs*.8);
   b += textS(cx, GUEST.yTop - 60, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, GUEST.yTop - 80,`${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
@@ -340,6 +340,16 @@ function hall2S(fs, wx){
     s += rectS(x0 - 1, y0, x1 + 1, y1, 'fl') + lineS(x0, y0, x1, y0, 'thin') + lineS(x0, y1, x1, y1, 'thin');
     s += lineS(x1, y0, x1 + dr.width, y0, 'thin') + `<path class="thin" d="M${r1(x1 + dr.width)} ${r1(-y0)} A${dr.width} ${dr.width} 0 0 0 ${r1(x1)} ${r1(-y1)}"/>`;
     s += textS(x0 - 10, (y0 + y1) / 2, `дверь ${dr.width}`, 'dt q', fs*.48, { rot:-90 });
+  }
+  // шторы вдоль стены склада: волнистая линия, два полотна встык у двери
+  for (const c of CURTAINS) if (c.floor === 2) {
+    const y1 = typeof c.y1 === 'number' ? c.y1 : back2(c.x), x = c.x - c.gap;
+    const dr = NEW_DOORS.find(d => d.id === c.splitAt), ys = dr ? dr.from + dr.width / 2 : (c.y0 + y1) / 2;
+    for (const [a, z] of [[c.y0, ys - 1], [ys + 1, y1]]) {
+      const pts = []; for (let y = a; y <= z; y += 4) pts.push([x + 2.5 * Math.sin((y - a) / 16 * Math.PI * 2), y]);
+      s += plineS(pts, 'curt');
+    }
+    s += textS(x - 16, ys + 58, 'шторы', 'dt curtT', fs*.5, { rot:-90 });
   }
   // подушка в круглом окне
   s += rectS(wx - 42, -26, wx + 42, -5, 'dash') + textS(wx, -44, 'подушка в окне', 'sub', fs*.55);

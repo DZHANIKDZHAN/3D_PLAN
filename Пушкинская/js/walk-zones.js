@@ -1,20 +1,28 @@
 /* Где можно ходить в прогулке от первого лица. Без 3D — используется сайтом и тестом.
    ZONES — прямоугольники, где может стоять центр человека (отступ ~18–22 см от стен),
    у каждого своя высота пола. Зоны перекрываются там, где можно пройти; лестницы — пандусы.
-   Шаг принимается, если новая точка попала в зону с перепадом пола не больше STEP_MAX. */
+   OBSTACLES — мебель и оборудование: сквозь них не пройти (центр человека держится в BODY см от края).
+   Шаг принимается, если новая точка попала в зону с перепадом пола не больше STEP_MAX и не в препятствие. */
 import { SW, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, WIND_Y, WIND_N, R, LAND_Z, LOW_L,
   FLIGHT_Y, RAIL_X, STORE_X, STORE_Y, STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, LEN2, DEPTH2,
   back1, back2, straightH, Y_CUT, soffitAt } from './geometry.js';
+import { BAR_ITEMS, GUEST } from './bar.js';
+import { furniture } from '../data/mebel.js';
+import { equipment } from '../data/oborudovanie.js';
+import { fixtures } from '../data/santehnika.js';
+import { partitions, newDoors } from '../data/otdelka.js';
 
 // под лестницей можно пройти там, где снесена стенка кладовки и низ марша выше головы (~185 см)
 let Y_HEAD = Y_CUT;
 while (Y_HEAD < LOW_L && soffitAt(Y_HEAD) < 185) Y_HEAD += 1;
 
-export const EYE = 160, STEP_MAX = 50;
+export const EYE = 160, STEP_MAX = 50, BODY = 18;
 export const windH = (x, y) => { const a = Math.atan2(y - WIND_Y, x - SW) * 180 / Math.PI + 360; return Math.min(1, Math.max(0, (270 - a) / 90)) * WIND_N * R; };
 export const lowH = (x, y) => y < WIND_Y ? windH(x, y) : straightH(y);
 export const upH = x => LAND_Z + Math.min(1, Math.max(0, (x - SW) / (W1 - SW))) * (H1 - LAND_Z);
 
+// проход у склада закрыт новой стеной — там санузел, вход в него через склад
+const closed2 = partitions.some(p => p.floor === 2);
 export const ZONES = [
   { name:'тамбур',            x0:VEST_X0+22, x1:VEST_X1-22, y0:-VEST_D+22, y1:30, h:() => 0 },
   { name:'зал 1 этажа',       x0:SW+25, x1:W1-22, y0:20, y1:back1(W1)-20, h:() => 0 },
@@ -25,13 +33,30 @@ export const ZONES = [
   { name:'верхний марш',      x0:SW-38, x1:W1+20, y0:FLIGHT_Y+19, y1:back1(W1)-20, h:(x) => upH(x) },
   { name:'зал 2, у перил',    x0:RAIL_X+18, x1:STORE_X-18, y0:20, y1:FLIGHT_Y-18, h:() => H1 },
   { name:'зал 2, за лестницей', x0:W1, x1:STORE_X-18, y0:20, y1:back2(STORE_X)-20, h:() => H1 },
-  { name:'проход к складу',   x0:STORE_X-35, x1:LEN2-20, y0:STORE_Y+20, y1:back2(LEN2)-20, h:() => H1 },
+  { name: closed2 ? 'санузел' : 'проход к складу', x0: closed2 ? STORE_X+STORE_T+18 : STORE_X-35, x1:LEN2-20, y0:STORE_Y+20, y1:back2(LEN2)-20, h:() => H1 },
   { name:'дверь склада',      x0:STORE_DOOR_X0+18, x1:STORE_DOOR_X1-18, y0:STORE_Y-36, y1:STORE_Y+34, h:() => H1 },
+  ...newDoors.filter(d => d.floor === 2 && d.wall === 'склад-зал').map(d =>
+    ({ name:'дверь склада из зала', x0:STORE_X-30, x1:STORE_X+STORE_T+30, y0:d.from+18, y1:d.from+d.width-18, h:() => H1 })),
   { name:'склад',             x0:STORE_X+STORE_T+20, x1:LEN2-20, y0:20, y1:STORE_Y-STORE_T-20, h:() => H1 },
 ];
+
+/* препятствия: прямоугольники в плане, floor 1 или 2 */
+const box = (floor, f) => { const q = (f.rot || 0) % 180 === 0, w = q ? f.w : f.d, d = q ? f.d : f.w; return { floor, x0:f.x-w/2, x1:f.x+w/2, y0:f.y-d/2, y1:f.y+d/2 }; };
+export const OBSTACLES = [
+  ...BAR_ITEMS.map(i => ({ floor:1, x0:i.x0, x1:i.x1, y0:i.y0, y1:i.y1 })),
+  { floor:1, x0:GUEST.x0, x1:GUEST.vit.x0, y0:GUEST.yTop, y1:GUEST.yBack },
+  { floor:1, x0:GUEST.vit.x0, x1:GUEST.vit.x1, y0:GUEST.vit.y0, y1:GUEST.vit.y1 },
+  ...furniture.filter(f => f.floor === 2).map(f => box(2, f)),
+  ...equipment.filter(e => e.floor === 2).map(e => box(2, e)),
+  ...fixtures.filter(f => f.floor === 2 && f.w).map(f => box(2, f)),
+];
+export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor &&
+  x > o.x0 - BODY && x < o.x1 + BODY && y > o.y0 - BODY && y < o.y1 + BODY);
+
 export const SPOTS = {
   entry: { x:VEST_CX, y:-20, foot:0, yaw:0 },
-  hall2: { x:STORE_X-45, y:DEPTH2*0.44, foot:H1, yaw:Math.PI/2 },
+  bar:   { x:(GUEST.x0 + GUEST.vit.x0) / 2, y:(GUEST.yBack + GUEST.front) / 2, foot:0, yaw:Math.PI },
+  hall2: { x:STORE_X-45, y:DEPTH2*0.58, foot:H1, yaw:Math.PI/2 },
 };
 export function zoneAt(x, y, foot){
   let best = null, bd = Infinity;
@@ -40,7 +65,9 @@ export function zoneAt(x, y, foot){
     const h = z.h(x, y), d = Math.abs(h - foot);
     if (d <= STEP_MAX && d < bd) { bd = d; best = h; }
   }
-  return best;
+  if (best === null) return null;
+  const floor = best < STEP_MAX ? 1 : best > H1 - STEP_MAX ? 2 : 0;
+  return floor && blocked(x, y, floor) ? null : best;
 }
 /* s — состояние человека {x, y, foot}; двигает с «скольжением» вдоль стен */
 export function tryMove(s, dx, dy){

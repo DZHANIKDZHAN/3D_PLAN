@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612030033">
+<link rel="stylesheet" href="css/style.css?v=202612030049">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -50,6 +50,7 @@
           <div class="checks">
             <label><input type="checkbox" id="t-floor2" checked> 2 этаж</label>
             <label><input type="checkbox" id="t-cut" checked> Убирать стены перед камерой</label>
+            <label><input type="checkbox" id="t-furn" checked> Мебель и оборудование</label>
             <label><input type="checkbox" id="t-ghost" checked> Соседнее помещение</label>
             <label><input type="checkbox" id="t-labels" checked> Подписи</label>
             <label><input type="checkbox" id="t-measure"> Рулетка</label>
@@ -68,6 +69,7 @@
             <div class="fp-top">
               <div class="fp-btns">
                 <button type="button" data-spot="entry"><span class="lg">К входу</span><span class="sm">Вход</span></button>
+                <button type="button" data-spot="bar"><span class="lg">За барную стойку</span><span class="sm">Бар</span></button>
                 <button type="button" data-spot="hall2"><span class="lg">В зал 2 этажа</span><span class="sm">2 этаж</span></button>
                 <button type="button" class="exit" id="fp-exit"><span class="lg">Выйти из прогулки</span><span class="sm">Выйти</span></button>
               </div>
@@ -165,8 +167,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030033","./js/geometry.js":"./js/geometry.js?v=202612030033","./js/plans.js":"./js/plans.js?v=202612030033","./js/walk-zones.js":"./js/walk-zones.js?v=202612030033","./data/elektrika.js":"./data/elektrika.js?v=202612030033","./data/mebel.js":"./data/mebel.js?v=202612030033","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030033","./data/otdelka.js":"./data/otdelka.js?v=202612030033","./data/razmery.js":"./data/razmery.js?v=202612030033","./data/santehnika.js":"./data/santehnika.js?v=202612030033"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030049","./js/geometry.js":"./js/geometry.js?v=202612030049","./js/interior3d.js":"./js/interior3d.js?v=202612030049","./js/plans.js":"./js/plans.js?v=202612030049","./js/walk-zones.js":"./js/walk-zones.js?v=202612030049","./data/elektrika.js":"./data/elektrika.js?v=202612030049","./data/mebel.js":"./data/mebel.js?v=202612030049","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030049","./data/otdelka.js":"./data/otdelka.js?v=202612030049","./data/razmery.js":"./data/razmery.js?v=202612030049","./data/santehnika.js":"./data/santehnika.js?v=202612030049"}}
 </script>
-<script type="module" src="js/app.js?v=202612030033"></script>
+<script type="module" src="js/app.js?v=202612030049"></script>
 </body>
 </html>

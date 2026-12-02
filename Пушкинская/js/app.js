@@ -17,6 +17,7 @@ import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST } from './bar.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
+import { buildInterior } from './interior3d.js';
 
 const $ = id => document.getElementById(id);
 const S = 0.01;   // см → м для 3D
@@ -126,7 +127,7 @@ const mat = {
 const EDGE = 0x39424a;
 const edgeStatic = new THREE.LineBasicMaterial({ color:EDGE, transparent:true, opacity:.45 });
 
-let bld = null, g1 = null, g2 = null, ghost = null;
+let bld = null, g1 = null, g2 = null, ghost = null, gi1 = null, gi2 = null;
 let shell = [], measurables = [], people = [];
 
 function shapeFor(w){
@@ -325,7 +326,7 @@ function buildScene(){
   person(hx + 150, DEPTH2*0.61, H1, g2);
   label('Зал 2 этажа', [hx + 56, DEPTH2*0.7, H1+40], g2);
   label('Склад', [sx, STORE_Y/2, H1+40], g2);
-  label('Проход', [sx, (STORE_Y+DEPTH2)/2, H1+40], g2, 'soft');
+  label(PARTITIONS.some(p => p.floor === 2 && p.room) ? 'Санузел' : 'Проход', [sx, (STORE_Y+DEPTH2)/2, H1+40], g2, 'soft');
   label('Второй свет', [(SW+RAIL_X)/2, FLIGHT_Y/2, H1+30], g2, 'soft');
   label('Круглое окно', [wx, 0, wz + r + 22], g2, 'soft');
 
@@ -343,6 +344,11 @@ function buildScene(){
     pipe([f.x - 2, f.y + 10, z0], [f.x - 2, f.y + 10, z0 + 30], 5.5, mat.sewer, g);   // К1, канализация
     label(f.name || f.id, [f.x - 40, f.y, z0 + 85], g);
   }
+
+  /* ---- мебель, оборудование, сантехника, шторы (interior3d.js, данные — data/) ---- */
+  const inter = buildInterior();
+  gi1 = inter.g1; gi2 = inter.g2; g1.add(gi1); g2.add(gi2);
+  for (const l of inter.labels) label(l.text, l.pos, l.floor === 2 ? gi2 : gi1, l.cls || '');
 
   /* ---- соседнее помещение под залом ---- */
   const gb = box(W1+T, LEN2+T, -T, DEPTH2+T, 0, H1-SLAB-1, mat.ghost, ghost, { edges:false });
@@ -381,9 +387,10 @@ function applyToggles(){
   if (!bld) return;
   g2.visible = $('t-floor2').checked;
   ghost.visible = $('t-ghost').checked;
+  if (gi1) gi1.visible = gi2.visible = $('t-furn').checked;
   labelRenderer.domElement.style.display = $('t-labels').checked ? '' : 'none';
 }
-['t-floor2','t-ghost','t-labels'].forEach(id => $(id).addEventListener('change', applyToggles));
+['t-floor2','t-ghost','t-labels','t-furn'].forEach(id => $(id).addEventListener('change', applyToggles));
 
 /* ---- срез: прячем части оболочки, чья наружная сторона смотрит на камеру ---- */
 const tmp = new THREE.Vector3();
