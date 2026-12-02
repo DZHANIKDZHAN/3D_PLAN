@@ -742,7 +742,7 @@ function renderF2List(){
   for (const e of EQUIPMENT) if (e.floor === 2) rows.push(`<li><b>${e.name}</b> ${e.note || ''} — ${e.w} × ${e.d}${est('размер примерный')}</li>`);
   rows.push(`<li><b>Подушка в круглом окне</b> — чтобы сидеть на окне</li>`);
   for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа. Вход ${p.entry || '— уточнить'}</li>`);
-  for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}${est('ширина уточняется')}</li>`);
+  for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}</li>`);
   rows.push(`<li><b>Диваны и кресла у задней стены</b> — в 10 см от неё: за ними трасса воды и канализации</li>`);
   $('f2-list').innerHTML = rows.join('');
 }
