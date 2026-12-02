@@ -16,7 +16,9 @@ import { partitions, newDoors } from '../data/otdelka.js';
 let Y_HEAD = Y_CUT;
 while (Y_HEAD < LOW_L && soffitAt(Y_HEAD) < 185) Y_HEAD += 1;
 
-export const EYE = 160, STEP_MAX = 50, BODY = 18;
+// BODY — сколько см держится центр человека от мебели. Узкая фигура (владелец 03.12.2026): проходит в щель
+// ~36 см между стойкой и лестницей. Настоящему человеку там — только боком.
+export const EYE = 160, STEP_MAX = 50, BODY = 9;
 export const windH = (x, y) => { const a = Math.atan2(y - WIND_Y, x - SW) * 180 / Math.PI + 360; return Math.min(1, Math.max(0, (270 - a) / 90)) * WIND_N * R; };
 export const lowH = (x, y) => y < WIND_Y ? windH(x, y) : straightH(y);
 export const upH = x => LAND_Z + Math.min(1, Math.max(0, (x - SW) / (W1 - SW))) * (H1 - LAND_Z);
@@ -25,7 +27,7 @@ export const upH = x => LAND_Z + Math.min(1, Math.max(0, (x - SW) / (W1 - SW))) 
 const closed2 = partitions.some(p => p.floor === 2);
 export const ZONES = [
   { name:'тамбур',            x0:VEST_X0+22, x1:VEST_X1-22, y0:-VEST_D+22, y1:30, h:() => 0 },
-  { name:'зал 1 этажа',       x0:SW+25, x1:W1-22, y0:20, y1:back1(W1)-20, h:() => 0 },
+  { name:'зал 1 этажа',       x0:SW+9, x1:W1-22, y0:20, y1:back1(W1)-20, h:() => 0 },
   { name:'под лестницей',     x0:18, x1:SW+42, y0:Math.max(Y_CUT+18, Y_HEAD), y1:back1(0)-20, h:() => 0 },
   { name:'забежные ступени',  x0:18, x1:SW+42, y0:18, y1:WIND_Y-18, h:(x,y) => x >= SW ? 0 : windH(x,y) },
   { name:'нижний марш',       x0:20, x1:SW-20, y0:70, y1:LOW_L, h:(x,y) => lowH(x,y) },

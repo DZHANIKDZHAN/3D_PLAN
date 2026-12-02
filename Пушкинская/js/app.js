@@ -626,9 +626,9 @@ async function startPresence(){
 function makeOther(id){
   const m = new THREE.MeshStandardMaterial({ color:0x888888, roughness:.6 });
   const g = new THREE.Group(), inner = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .85, 4, 14), m); body.scale.set(1, 1, .65); body.position.y = .8;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 20, 14), m); head.position.y = 1.6;
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(.17, .05, .04), visorMat); visor.position.set(0, 1.63, -.115);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.12, 1.0, 4, 14), m); body.scale.set(1, 1, .7); body.position.y = .8;   // узкая фигура
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.1, 20, 14), m); head.position.y = 1.58;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(.13, .04, .03), visorMat); visor.position.set(0, 1.61, -.088);
   inner.add(body, head, visor); g.add(inner);
   const el = document.createElement('div'); el.className = 'lbl3d who';
   const dot = document.createElement('span'); dot.className = 'wdot';

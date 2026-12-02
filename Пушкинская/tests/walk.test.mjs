@@ -48,20 +48,20 @@ step('в санузел', doorX, Math.round((G.STORE_Y + G.back2(doorX)) / 2), r
 Object.assign(fp, { x: mid2, y: 250, foot: G.H1 });
 step('2 этаж: сквозь диван не пройти (стоп)', 490, 430, r => !blocked(r.x, r.y, 2) && r.y < 400);
 Object.assign(fp, { x: Math.round((G.SW + G.W1) / 2), y: hall1Y, foot: 0 });
-step('1 этаж: к стенке лестницы (стоп)', 0, hall1Y, r => near(r.x, G.SW + 25, 6) && r.floor === 0);
+step('1 этаж: к стенке лестницы (стоп)', 0, hall1Y, r => near(r.x, G.SW + 9, 6) && r.floor === 0);
 step('1 этаж: к гостевому бару (стоп у стойки)', Math.round((GUEST.x0 + GUEST.vit.x0) / 2), 330,
   r => near(r.y, Math.round(GUEST.yTop - BODY), 6) && r.floor === 0);
 Object.assign(fp, { x: SPOTS.bar.x, y: SPOTS.bar.y, foot: 0 });
 step('за стойкой: вдоль оборудования', 300, SPOTS.bar.y, r => r.x === 300);
 step('за стойкой: под нижний марш, к рабочим столам', 75, 345, r => r.x === 75 && r.y === 345 && r.floor === 0);
-step('в угол, где мойка (стоп)', 40, Math.round(G.back1(0) - 30), r => r.y < 360 && r.x > 60);
+step('к мойке (стоп перед ней, не внутри)', 40, Math.round(G.back1(0) - 30), r => r.y < Math.round(G.back1(0) - 30) && !blocked(r.x, r.y, 1));
 Object.assign(fp, { x: Math.round((G.SW + G.W1) / 2), y: Math.round((G.WIND_Y + G.Y_CUT) / 2), foot: 0 });
 step('1 этаж: стенка кладовки осталась (стоп)', 0, Math.round((G.WIND_Y + G.Y_CUT) / 2), r => r.x > G.CLOSET_X + G.CLOSET_T && r.floor === 0);
 
-// известная проблема плана: слева между стойкой и лестницей узко — из зала за стойку не попасть
-Object.assign(fp, { x: Math.round(GUEST.x0 - 5), y: Math.round(GUEST.yTop - 30), foot: 0 });
-const r = go(Math.round(GUEST.x0 - 5), Math.round(GUEST.yBack + 30));
-console.log(`${r.y > GUEST.yBack ? 'есть  ' : 'нет   '} проход из зала за стойку слева у лестницы       ${r.y > GUEST.yBack ? '' : '(узко — отмечено на схеме бара)'}`);
+// узкая фигура проходит из зала за стойку слева, в щель у лестницы (настоящему человеку — только боком)
+const gapX = Math.round((G.SW + GUEST.x0) / 2);
+Object.assign(fp, { x: gapX, y: Math.round(GUEST.yTop - 30), foot: 0 });
+step('из зала за стойку слева, у лестницы', gapX, Math.round(GUEST.yBack + 30), r => r.y === Math.round(GUEST.yBack + 30) && r.floor === 0);
 
 if (failed) { console.log(`\nНе прошло проверок: ${failed}`); process.exit(1); }
 console.log('\nВсе маршруты проходятся.');
