@@ -4,7 +4,7 @@
    Обозначения на планах — по ГОСТ 21.210-2014, на схеме — по ГОСТ 2.702/2.755 (эскиз, расшифровка в легенде). */
 import { W1, L1, T, F1, back1, SW, RAIL_X, FLIGHT_Y, LEN2, DEPTH2, H1, BACK_W, U_LOW, U_HIGH, LAND_Z, STAIR_T,
   slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X } from './geometry.js';
-import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS } from './plans.js';
+import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym } from './plans.js';
 import { BAR_ITEMS, GUEST, TOP_ITEMS } from './bar.js';
 import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, supply, wiring } from './engineering.js';
 import { lines as ELEC_LINES } from '../data/elektrika.js';
@@ -43,12 +43,19 @@ export function switchSym(x, y, r, keys = 1){
   }
   return o;
 }
-/* Щит распределительный (ГОСТ 21.210): прямоугольник, половина залита */
+/* Шкаф (щит) распределительный (ГОСТ 21.210, табл. 4, п. 5): залитый прямоугольник со светлой полосой
+   вдоль длинной стороны, противоположной стене */
 export function panelSym(x0, y0, x1, y1){
-  return rectS(x0, y0, x1, y1, 'pnl') + polyS([[x0, y0], [x1, y0], [x1, y1]], 'pnlF');
+  const w = x1 - x0, h = y1 - y0, band = Math.min(w, h) * .28;
+  return rectS(x0, y0, x1, y1, 'pnlF') + (w < h ? rectS(x1 - band - .5, y0 + .5, x1 - .5, y1 - .5, 'pnl') : rectS(x0 + .5, y1 - band - .5, x1 - .5, y1 - .5, 'pnl'));
 }
-/* Опуск проводки — точка со стрелкой */
-const dropS = (x, y, r) => `<circle class="drop" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r * .3)}"/>`;
+/* Подъём (up) или опуск проводки (ГОСТ 21.210, табл. 3, п. 3.1–3.2): точка со стрелкой */
+const dropS = (x, y, r, up = false) => {
+  const L = r * 1.1, a = [x + L * .7, y + L * .7], tip = up ? a : [x, y], base = up ? [x, y] : a;
+  const ux = (tip[0] - base[0]) / L, uy = (tip[1] - base[1]) / L, h = r * .35;
+  return `<circle class="drop" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r * .22)}"/>` + lineS(base[0], base[1], tip[0], tip[1], 'skL') +
+    polyS([tip, [tip[0] - ux * h - uy * h * .6, tip[1] - uy * h + ux * h * .6], [tip[0] - ux * h + uy * h * .6, tip[1] - uy * h - ux * h * .6]], 'drop');
+};
 
 /* сторона стены, у которой стоит розетка: нормаль внутрь помещения */
 function wallNormal(s){
@@ -94,17 +101,23 @@ function switchesS(floor, fs){
   }
   return o;
 }
-/* трассы ретро-кабеля: линия с точками-изоляторами; спуски — точка */
+/* трассы: открытая прокладка (ГОСТ 21.210, табл. 3, п. 2.1) — линия с Z-образными засечками;
+   «на изоляторах» поясняется надписью в условных обозначениях; спуски к розеткам — знак опуска */
 function cablesS(floor, fs){
   let o = '';
   for (const l of ELEC_LINES) if (l.floor === floor) {
     const pts = l.points.map(p => [p[0], p[1]]);
     const flat = pts.every(p => Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) < 1);
-    if (flat) { o += dropS(pts[0][0], pts[0][1], fs); continue; }
+    if (flat) { o += dropS(pts[0][0], pts[0][1], fs, l.points.at(-1)[2] > l.points[0][2]); continue; }
     o += plineS(pts, 'cab');
     for (let i = 1; i < pts.length; i++) {
-      const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(L / 45);
-      for (let k = 1; k < n; k++) o += `<circle class="ins" cx="${r1(a[0] + (b[0] - a[0]) * k / n)}" cy="${r1(-(a[1] + (b[1] - a[1]) * k / n))}" r="${r1(fs * .12)}"/>`;
+      const [p, q] = [pts[i - 1], pts[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < fs * 3) continue;
+      const tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L, nx = -ty, ny = tx, h = fs * .28, n = Math.max(1, Math.floor(L / 90));
+      for (let k = 1; k <= n; k++) {
+        const c = [p[0] + tx * L * k / (n + 1), p[1] + ty * L * k / (n + 1)];
+        o += plineS([[c[0] - tx * h + nx * h, c[1] - ty * h + ny * h], [c[0] + nx * h, c[1] + ny * h], [c[0] - nx * h, c[1] - ny * h], [c[0] + tx * h - nx * h, c[1] + ty * h - ny * h]], 'cabZ');
+      }
     }
     if (pts.length > 1 && l.points.at(-1)[2] !== l.points.at(-2)[2] && Math.hypot(pts.at(-1)[0] - pts.at(-2)[0], pts.at(-1)[1] - pts.at(-2)[1]) < 1) o += dropS(pts.at(-1)[0], pts.at(-1)[1], fs);
   }
@@ -148,7 +161,7 @@ export function elecPlan(floor, mode){
     b = gridS(box[0], box[1], box[2], box[3], 100) + polyS(F1, 'fl') + `<g class="faint">${stairS(false, fs, 'e' + mode + 1)}</g>`;
     sp.s1.forEach(w => { b += wallPolys(w); }); b += wallPolys(sp.part);
     b += `<g class="faint">${barS(fs, false)}</g>`;
-    b += mode === 'eo' ? lightTreeS(1) + lightsS(1, fs) + switchesS(1, fs) : cablesS(1, fs) + tvS(fs) + signS(fs) + socketsS(1, fs);
+    b += mode === 'eo' ? lightTreeS(1) + lightsS(1, fs, true) + switchesS(1, fs) : cablesS(1, fs) + tvS(fs) + signS(fs) + socketsS(1, fs);
     b += panelS(1, fs);
     return svgDoc('e' + mode + '1', ...box, fs, b, (mode === 'eo' ? 'Освещение' : 'Розетки и силовые сети') + ' 1 этажа');
   }
@@ -158,9 +171,9 @@ export function elecPlan(floor, mode){
   b += rectS(SW, 0, RAIL_X, FLIGHT_Y, 'vd') + `<g class="faint">${stairS(false, fs, 'e' + mode + 2)}</g>` + lineS(RAIL_X, 0, RAIL_X, FLIGHT_Y, 'rail');
   sp.s2.forEach(w => { b += wallPolys(w); }); sp.inner.forEach(w => { b += wallPolys(w); });
   b += `<g class="faint">${hall2S(fs, sp.wx, { pipes: false, lights: false })}</g>`;
-  b += mode === 'eo' ? lightTreeS(2) + lightsS(2, fs) + switchesS(2, fs) : cablesS(2, fs) + socketsS(2, fs);
+  b += mode === 'eo' ? lightTreeS(2) + lightsS(2, fs, true) + switchesS(2, fs) : cablesS(2, fs) + socketsS(2, fs);
   const rt = ELEC_LINES.find(l => /стояк/.test(l.group));
-  if (rt) b += dropS(rt.points[0][0], rt.points[0][1], fs) + textS(rt.points[0][0] + 12, rt.points[0][1] - 18, 'подъём с 1 этажа', 'sub', fs * .45, { anchor: 'start' });
+  if (rt) b += dropS(rt.points[0][0], rt.points[0][1], fs, true) + textS(rt.points[0][0] + 12, rt.points[0][1] - 18, 'подъём с 1 этажа', 'sub', fs * .45, { anchor: 'start' });
   return svgDoc('e' + mode + '2', ...box, fs, b, (mode === 'eo' ? 'Освещение' : 'Розетки и силовые сети') + ' 2 этажа');
 }
 
@@ -170,12 +183,13 @@ export function singleLine(){
   const yBus = 300, yDev = 360, yTab = 470;
   const rows = [
     ['Обозначение аппарата', g => g.code],
-    ['Тип, полюсы', g => /диф/.test(g.rcd) ? 'дифавтомат 1P+N' : 'автомат 1P'],
+    ['Тип, полюсы', g => /диф/.test(g.rcd) ? 'АВДТ 1P+N' : 'автомат 1P'],
     ['Iн, А / характеристика', g => `${g.rating || '—'} / ${(g.breaker || '').replace(/\d/g, '') || '—'}`],
     ['IΔn, мА; тип', g => /диф/.test(g.rcd) ? '30; A' : '—'],
-    ['Кабель, марка', g => g.spare ? '—' : 'ретро-провод'],
+    ['Кабель, марка', g => g.spare ? '—' : 'кабель нг(А)-HF'],
     ['Жилы × сечение, мм²', g => g.spare ? '—' : (g.cable.split(' ').at(-1))],
     ['Длина, м (оценка)', g => g.lenM || '—'],
+    ['Iдоп кабеля, А', g => g.spare ? '—' : g.iz || '—'],
     ['Фаза', g => g.phase],
     ['Руст, кВт', g => String(g.kw).replace('.', ',')],
     ['Кс (оценка)', g => String(g.k ?? 1).replace('.', ',')],
@@ -204,17 +218,14 @@ export function singleLine(){
   s += ln(x0, 36, x0, 60) + box(x0 - 24, 60, 48, 30) + t(x0, 75, 'Wh', 'slS', 12) + t(x0 + 32, 75, 'PI1', 'slC', 12, 'start');
   s += ln(x0, 90, x0, 110) + brk(x0, 110, false) + t(x0 + 22, 135, 'QF1  3P C25', 'slC', 12, 'start');
   s += ln(x0, 174, x0, 190) + brk(x0, 190 - 0, true) + t(x0 + 40, 224, 'QD1  4P 40 А, 300 мА, S', 'slC', 12, 'start');
-  s += ln(x0, 254, x0, yBus + 44);
-  const bus = { L1: yBus, L2: yBus + 11, L3: yBus + 22, N: yBus + 33, PE: yBus + 44 };
-  for (const [ph, y] of Object.entries(bus)) {
-    s += ln(x0, y, W - 10, y, ph === 'PE' ? 'slPE' : ph === 'N' ? 'slN0' : 'slBus');
-    s += t(x0 - 8, y, ph, 'slS', 10, 'end');
-  }
+  s += ln(x0, 254, x0, yBus + 22);
+  const bus = { L1: yBus, L2: yBus + 11, L3: yBus + 22 };
+  for (const [ph, y] of Object.entries(bus)) { s += ln(x0, y, W - 10, y, 'slBus'); s += t(x0 - 8, y, ph, 'slS', 10, 'end'); }
   s += `<circle class="slDot" cx="${x0}" cy="${yBus}" r="3"/>`;
   // УЗИП
   const xf = 340;
   s += ln(xf, yBus - 70, xf, yBus) + box(xf - 9, yBus - 70, 18, 30) + ln(xf, yBus - 70, xf, yBus - 84) + ln(xf - 10, yBus - 84, xf + 10, yBus - 84);
-  s += t(xf + 14, yBus - 58, 'FV1 УЗИП тип 2', 'slC', 11, 'start');
+  s += t(xf + 14, yBus - 58, 'FV1 УЗИП кл. I+II+III', 'slC', 11, 'start');
   // итоговая нагрузка щита
   const bx = 420;
   s += box(bx, 40, 560, 160, 'slBox');
@@ -225,17 +236,15 @@ export function singleLine(){
     .forEach((str, i) => { s += t(bx + 12, 82 + i * 19, str, 'slS', 12, 'start'); });
   s += box(1000, 40, W - 1010, 160, 'slBox');
   s += t(1012, 58, 'Обозначения', 'slT', 13, 'start');
-  [['QF', 'автоматический выключатель'], ['QFD', 'дифавтомат (АВДТ), 30 мА, тип A'], ['QD', 'УЗО противопожарное'], ['FV', 'УЗИП'], ['PI', 'счётчик'],
-   ['PE', 'защитный проводник (жёлто-зелёный)'], ['N', 'нулевой рабочий (голубой)']]
+  [['QF', 'выключатель автоматический'], ['QFD', 'АВДТ (дифавтомат), 30 мА, тип A'], ['QD', 'выключатель дифф. тока (УЗО)'], ['FV', 'УЗИП'], ['PI', 'счётчик активной энергии'],
+   ['KT', 'реле времени (вывеска)']]
     .forEach(([c, d], i) => { s += t(1012, 80 + i * 17, c, 'slC', 11.5, 'start') + t(1060, 80 + i * 17, d, 'slS', 11.5, 'start'); });
   // отходящие группы
   gs.forEach((g, i) => {
     const x = hw + cw * i + cw / 2, yp = bus[g.phase];
     s += `<circle class="slDot" cx="${x}" cy="${yp}" r="3"/>` + ln(x, yp, x, yDev);
-    if (/диф/.test(g.rcd)) s += `<circle class="slDot" cx="${x + 14}" cy="${bus.N}" r="2.5"/>` + ln(x + 14, bus.N, x + 14, yDev + 10);
     s += brk(x, yDev, /диф/.test(g.rcd));
     s += ln(x, yDev + 64, x, yTab);
-    s += `<circle class="slDot" cx="${x - 14}" cy="${bus.PE}" r="2.5"/>` + `<line class="slPE" x1="${x - 14}" y1="${bus.PE}" x2="${x - 14}" y2="${yTab}"/>`;
     s += t(x + 16, yDev + 54, g.code, 'slC', 11, 'start');
   });
   // таблица
@@ -257,7 +266,7 @@ export function singleLine(){
     lns.forEach((l, k) => { s += t(x + cw / 2, yN + 14 + k * 15, l, 'slV', 10.5); });
   });
   for (let i = 0; i <= gs.length; i++) s += ln(hw + cw * i, yTab, hw + cw * i, yN + nameH, 'slGrid');
-  s += t(10, H - 40, `Проводка — ${wiring.type}; ${wiring.cable} (жилы L, N, PE), гр.1 — сечение 4 мм². Длины — по трассам эскиза +10 %.`, 'slN', 12, 'start');
+  s += t(10, H - 40, `Сеть 3L+N+PE, групповые линии L+N+PE; N и PE на схеме отдельно не показаны (ГОСТ 21.613-2014). Проводка — ${wiring.type}; ${wiring.cable}, гр.1 — 3×4 мм².`, 'slN', 12, 'start');
   s += t(10, H - 20, 'Аппараты, сечения, Кс и cos φ — предложение эскиза; подтверждает проектировщик. Iр = Рр / (U·cos φ), ΔU = 2·L·I·ρ / (S·U), ρ = 0,0225 Ом·мм²/м.', 'slN', 12, 'start');
   return s + '</svg>';
 }
@@ -494,13 +503,13 @@ export function legendSymbol(kind){
     case 'sockB': return s(sockSym(0, 0, null, 9, {}));
     case 'switch': return s(switchSym(-6, -4, 9, 2));
     case 'panel': return s(panelSym(-14, -7, 14, 7));
-    case 'ceiling': return s(`<circle class="lt" cx="0" cy="0" r="8"/>` + lineS(-5.6, -5.6, 5.6, 5.6, 'ltx') + lineS(-5.6, 5.6, 5.6, -5.6, 'ltx'));
-    case 'pendant': return s(`<circle class="lt" cx="0" cy="0" r="8"/><circle class="ltd" cx="0" cy="0" r="3"/>`);
-    case 'strip': return s(rectS(-22, -3, 22, 3, 'lt'));
+    case 'ceiling': return s(lightSym({ kind: 'ceiling', x: 0, y: 0 }, 8));
+    case 'edison': return s(lightSym({ kind: 'edison', x: 0, y: 0 }, 8));
+    case 'strip': return s(lightSym({ kind: 'strip', x: 0, y: 0, len: 44 }, 8));
     case 'cove': return s(lineS(-24, 0, 24, 0, 'cove'));
-    case 'cable': return s(plineS([[-26, 0], [26, 0]], 'cab') + [-13, 0, 13].map(x => `<circle class="ins" cx="${x}" cy="0" r="1.6"/>`).join(''));
+    case 'cable': return s(plineS([[-26, 0], [26, 0]], 'cab') + [-10, 10].map(x => plineS([[x - 3, 3], [x, 3], [x, -3], [x + 3, -3]], 'cabZ')).join(''));
     case 'cableL': return s(plineS([[-26, 0], [26, 0]], 'cabL'));
-    case 'drop': return s(dropS(0, 0, 10));
+    case 'drop': return s(dropS(-12, -3, 10, false) + dropS(8, -3, 10, true));
     case 'tv': return s(rectS(-20, -3, 20, 3, 'tvR'));
     case 'pB': return s(lineS(-26, 0, 26, 0, 'pB'));
     case 'pK': return s(lineS(-26, 0, 26, 0, 'pK'));

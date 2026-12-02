@@ -320,26 +320,39 @@ export function planF1(opts = {}){     // opts.noBar — без оборудов
   return svgDoc('p1', -180, VBX1, yc-129, L1+60, fs, b, 'План 1 этажа с размерами');
 }
 
-/* светильники этажа (data/elektrika.js, type 'light'): круг с крестом — потолочный, полоса — линейный,
-   кольцо с точкой — подвес и лампа Эдисона. Подпись — номер. */
-export function lightsS(floor, fs){
+/* светильники этажа (data/elektrika.js, type 'light') — знаки ГОСТ 21.210-2014, табл. 7:
+   светодиодный нелинейный — окружность с двумя вертикальными линиями (п. 3); линейный светодиодный —
+   прямоугольник с двойным контуром (п. 6); лампа Эдисона в подвесном патроне — окружность с крестом
+   и четырьмя штрихами (п. 15б); лента подсветки — дополнительный знак с пояснением (п. 4.7).
+   Способ установки и высота — в подписи (ГОСТ 21.608-2021). detail — подпись «мощность / высота». */
+const hzS = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
+export function lightSym(p, r){
+  const x = p.x, y = p.y;
+  if (p.kind === 'strip') {
+    const L = p.len / 2;
+    return rectS(x - L, y - r * .45, x + L, y + r * .45, 'lt') + rectS(x - L + r * .22, y - r * .22, x + L - r * .22, y + r * .22, 'ltIn');
+  }
+  let s = `<circle class="lt" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r)}"/>`;
+  if (p.kind === 'edison') {
+    const k = r * .7;
+    s += lineS(x - k, y - k, x + k, y + k, 'ltx') + lineS(x - k, y + k, x + k, y - k, 'ltx');
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) s += lineS(x + dx * r, y + dy * r, x + dx * r * 1.45, y + dy * r * 1.45, 'ltx');
+  } else s += lineS(x - r * .38, y - r * .8, x - r * .38, y + r * .8, 'ltx') + lineS(x + r * .38, y - r * .8, x + r * .38, y + r * .8, 'ltx');
+  return s;
+}
+export function lightsS(floor, fs, detail = false){
   let s = '';
   const r = fs * .42;
   for (const p of ELEC_POINTS) if (p.floor === floor && p.type === 'light') {
     if (p.kind === 'cove') {          // оранжевая лента по верху стены
       const yy = p.y < 100 ? p.y + 6 : p.y - 6;
-      s += lineS(p.x0, yy, p.x1, yy, 'cove') + textS(p.x0 + 14, yy + (p.y < 100 ? 1 : -1) * fs*.55, p.id, 'ltT', fs*.5, { anchor:'start' });
+      s += lineS(p.x0, yy, p.x1, yy, 'cove') + textS(p.x0 + 14, yy + (p.y < 100 ? 1 : -1) * fs*.55, detail ? `${p.id} ${p.power} Вт, ${hzS(p.z)}` : p.id, 'ltT', fs*.5, { anchor:'start' });
       continue;
     }
-    const x = p.x, y = p.y;
-    if (p.kind === 'strip') {
-      s += rectS(x - p.len/2, y - 3, x + p.len/2, y + 3, 'lt');
-    } else {
-      s += `<circle class="lt" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r)}"/>`;
-      if (p.kind === 'ceiling') s += lineS(x - r*.7, y - r*.7, x + r*.7, y + r*.7, 'ltx') + lineS(x - r*.7, y + r*.7, x + r*.7, y - r*.7, 'ltx');
-      else s += `<circle class="ltd" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r*.38)}"/>`;
-    }
-    s += textS(x + (p.kind === 'strip' ? p.len/2 + fs*.2 : r + fs*.15), y + r*.9, p.id, 'ltT', fs*.5, { anchor:'start' });
+    s += lightSym(p, r);
+    const lx = p.x + (p.kind === 'strip' ? p.len/2 + fs*.2 : r * (p.kind === 'edison' ? 1.5 : 1) + fs*.2), ly = p.y + r*.9;
+    s += textS(lx, ly, p.id, 'ltT', fs*.5, { anchor:'start' });
+    if (detail) s += textS(lx, ly - fs*.5, `${p.power} Вт${p.z ? ' / ' + hzS(p.z) : ''}`, 'skH', fs*.4, { anchor:'start' });
   }
   return s;
 }

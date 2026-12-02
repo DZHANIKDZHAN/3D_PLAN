@@ -125,7 +125,8 @@ export const GROUPS = groups.map(g => {
   const S = crossOf(g);
   const lenM = g.spare ? 0 : Math.ceil(groupLenCm(g) / 100 * 1.1 + 1);
   const du = lenM ? r2(2 * lenM * amps * RHO / S / supply.voltage * 100) : 0;
-  return { ...g, code, cable: `${wiring.mark || 'ретро-провод'} ${g.cable || '3×2,5'}`, section: S, lenM, du, cos,
+  const iz = (wiring.iz || {})[S] || 0;                // допустимый длительный ток кабеля, А
+  return { ...g, code, cable: `${wiring.mark || 'кабель'} ${g.cable || '3×2,5'}`, section: S, iz, lenM, du, cos,
     sockets: socks, lightsN: lights.length, kw, demand, amps, ampsDemand: r1(demand * 1000 / (supply.voltage * cos)), rating,
     outlets: socks.reduce((s, x) => s + (x.n || 1), 0), spares: socks.reduce((s, x) => s + (x.spare || 0), 0) };
 });
@@ -158,6 +159,7 @@ export const WARNINGS = [
   ...GROUPS.filter(g => g.rating && g.amps > g.rating).map(g => `${g.id} ${g.name}: ток ${g.amps} А больше номинала ${g.breaker}`),
   ...SOCKETS.filter(s => s.kind !== 'power' && s.kw / (s.n || 1) * 1000 / supply.voltage > 16).map(s => `${s.id}: нагрузка на гнездо больше 16 А`),
   ...GROUPS.filter(g => g.du > 4).map(g => `${g.id}: падение напряжения ${g.du} % — проверить сечение`),
+  ...GROUPS.filter(g => g.rating && g.iz && g.rating > g.iz).map(g => `${g.id}: автомат ${g.breaker} больше допустимого тока кабеля ${g.iz} А`),
 ];
 
 export { supply, wiring, panelInput, lines };
