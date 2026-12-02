@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=202612022250">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -43,6 +43,7 @@
             <button type="button" id="v-top" data-view="top">Сверху</button>
             <button type="button" id="v-top1" data-view="top1">1 этаж сверху</button>
             <button type="button" id="v-entry" data-view="entry">От входа</button>
+            <button type="button" id="v-under" data-view="under">Под лестницей</button>
             <button type="button" id="v-hall2" data-view="hall2">В зале 2 этажа</button>
           </div>
           <div class="checks">
@@ -153,8 +154,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/geometry.js":"./js/geometry.js?v=202612022250","./js/plans.js":"./js/plans.js?v=202612022250","./js/walk-zones.js":"./js/walk-zones.js?v=202612022250","./data/elektrika.js":"./data/elektrika.js?v=202612022250","./data/mebel.js":"./data/mebel.js?v=202612022250","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612022250","./data/otdelka.js":"./data/otdelka.js?v=202612022250","./data/razmery.js":"./data/razmery.js?v=202612022250","./data/santehnika.js":"./data/santehnika.js?v=202612022250"}}
 </script>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=202612022250"></script>
 </body>
 </html>

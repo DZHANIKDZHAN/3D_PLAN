@@ -161,3 +161,5 @@ body.walking .ov{display:none}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 body{margin:0}
 [hidden]{display:none!important}
+.plan .water{fill:#1f6fd1}
+.plan .sewer{fill:#7a6a5a}

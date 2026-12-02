@@ -10,6 +10,8 @@ import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOO
   slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
   BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt } from './geometry.js';
 import { EYE, SPOTS, tryMove } from './walk-zones.js';
+import { points as ELEC_POINTS } from '../data/elektrika.js';
+import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { planF1, planF2, sectionA, sectionB } from './plans.js';
 
 const $ = id => document.getElementById(id);
@@ -37,6 +39,9 @@ function renderFacts(){
     null,
     ['Ширина марша', `${SW}`],
     ['Ступени (расчёт)', `${RISERS} × ${R.toFixed(1).replace('.', ',')}`],
+    null,
+    ...ELEC_POINTS.filter(p => p.type === 'panel').map(p => [p.name || p.id, `${p.floor} этаж, под лестницей`]),
+    ...FIXTURES.filter(f => f.type === 'riser').map(f => [f.name || f.id, `${f.floor} этаж, конец прохода`]),
   ];
   $('facts').innerHTML = rows.map(r => r ? `<dt>${r[0]}</dt><dd>${r[1]}</dd>` : '<div class="sep"></div>').join('');
   $('kpi-1').textContent = `${m2(AREA1)} м²`;
@@ -110,6 +115,9 @@ const mat = {
   ghost: new THREE.MeshStandardMaterial({ color:0x9aa3a8, transparent:true, opacity:.13, depthWrite:false }),
   led: new THREE.MeshStandardMaterial({ color:0xffc061, emissive:0xffb347, emissiveIntensity:2.2 }),
   person: new THREE.MeshStandardMaterial({ color:0x7d8a93, roughness:.8 }),
+  panel: new THREE.MeshStandardMaterial({ color:0xd9dde0, roughness:.5, metalness:.2 }),
+  water: new THREE.MeshStandardMaterial({ color:0x1f6fd1, roughness:.4 }),
+  sewer: new THREE.MeshStandardMaterial({ color:0x7a6a5a, roughness:.6 }),
 };
 const EDGE = 0x39424a;
 const edgeStatic = new THREE.LineBasicMaterial({ color:EDGE, transparent:true, opacity:.45 });
@@ -175,6 +183,14 @@ function railing(p0,p1,parent,H=95){
   }
   beam([p0[0],p0[1],p0[2]+H],[p1[0],p1[1],p1[2]+H],5,5,mat.red,parent);
   for (const hh of [25,50,75]) beam([p0[0],p0[1],p0[2]+hh],[p1[0],p1[1],p1[2]+hh],1.2,1.2,mat.steel,parent);
+}
+function pipe(p0, p1, r, m, parent){
+  const a = v3(p0), b = v3(p1);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r*S, r*S, a.distanceTo(b), 16), m);
+  mesh.position.addVectors(a, b).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.clone().sub(a).normalize());
+  parent.add(mesh);
+  return mesh;
 }
 function floorMesh(poly, z, m){
   const g = new THREE.ShapeGeometry(new THREE.Shape(poly.map(([x,y]) => new THREE.Vector2(x*S, y*S))));
@@ -309,6 +325,21 @@ function buildScene(){
   label('Второй свет', [(SW+RAIL_X)/2, FLIGHT_Y/2, H1+30], g2, 'soft');
   label('Круглое окно', [wx, 0, wz + r + 22], g2, 'soft');
 
+  /* ---- инженерия: щит, ввод воды и канализации (данные — data/elektrika.js, data/santehnika.js) ---- */
+  for (const p of ELEC_POINTS) {
+    const g = p.floor === 2 ? g2 : g1, z0 = p.floor === 2 ? H1 : 0;
+    if (p.type !== 'panel') continue;
+    box(p.x, p.x + (p.d || 15), p.y - p.w/2, p.y + p.w/2, z0 + p.z - p.h/2, z0 + p.z + p.h/2, mat.panel, g);
+    label(p.name || p.id, [p.x + 25, p.y, z0 + p.z + p.h/2 + 15], g);
+  }
+  for (const f of FIXTURES) {
+    const g = f.floor === 2 ? g2 : g1, z0 = f.floor === 2 ? H1 : 0;
+    if (f.type !== 'riser') continue;
+    pipe([f.x, f.y - 9, z0], [f.x, f.y - 9, z0 + 45], 2.5, mat.water, g);   // В1, вода
+    pipe([f.x - 2, f.y + 10, z0], [f.x - 2, f.y + 10, z0 + 30], 5.5, mat.sewer, g);   // К1, канализация
+    label(f.name || f.id, [f.x - 40, f.y, z0 + 85], g);
+  }
+
   /* ---- соседнее помещение под залом ---- */
   const gb = box(W1+T, LEN2+T, -T, DEPTH2+T, 0, H1-SLAB-1, mat.ghost, ghost, { edges:false });
   gb.add(new THREE.LineSegments(new THREE.EdgesGeometry(gb.geometry), new THREE.LineBasicMaterial({ color:0x8c969c, transparent:true, opacity:.5 })));
@@ -325,6 +356,7 @@ const VIEWS = {
   top:      { pos:[LEN2/2, DEPTH2/2-16, 2300], tgt:[LEN2/2, DEPTH2/2, 300], floor2:true },
   top1:     { pos:[W1*0.58, DEPTH2*0.42, 1250], tgt:[W1*0.58, DEPTH2*0.47, 0], floor2:false },
   entry:    { pos:[VEST_CX, -VEST_D+11, 160], tgt:[VEST_CX+9, 320, 150], floor2:true },
+  under:    { pos:[W1-40, Y_CUT-30, 150], tgt:[SW/2, (Y_CUT+back1(0))/2+10, 85], floor2:true },
   hall2:    { pos:[STORE_X-35, DEPTH2*0.42, H1+160], tgt:[(SW+RAIL_X)/2+5, DEPTH2*0.44, H1+105], floor2:true },
 };
 let tween = null;

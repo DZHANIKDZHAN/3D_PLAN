@@ -5,6 +5,22 @@ import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back
   STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, back2, slabPoly, P, winXabs, buildSpec, AREA2, AREA_STORE, FREE1, VOID,
   PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z, CLOSET_X, CLOSET_T, Y_CUT, STAIR_T, soffitAt,
   partTop } from './geometry.js';
+import { points as ELEC_POINTS } from '../data/elektrika.js';
+import { fixtures as FIXTURES } from '../data/santehnika.js';
+
+/* щит и ввод коммуникаций на плане нужного этажа */
+function engS(floor, fs){
+  let s = '';
+  for (const p of ELEC_POINTS) if (p.floor === floor && p.type === 'panel') {
+    s += rectS(p.x, p.y - p.w/2, p.x + (p.d || 15), p.y + p.w/2, 'ink');
+    s += textS(p.x + (p.d || 15) + fs*1.1, p.y, p.id, 'lbl', fs*.85);
+  }
+  for (const f of FIXTURES) if (f.floor === floor && f.type === 'riser') {
+    s += `<circle class="water" cx="${r1(f.x)}" cy="${r1(-(f.y - 9))}" r="${r1(fs*.35)}"/><circle class="sewer" cx="${r1(f.x - 2)}" cy="${r1(-(f.y + 10))}" r="${r1(fs*.45)}"/>`;
+    s += textS(f.x - fs*1.2, f.y, 'ввод В1, К1', 'lbl', fs*.7, { anchor:'end' });
+  }
+  return s;
+}
 
 export const SEC_A_Y = Math.round(DEPTH2 * 0.44);                     // разрез А–А: вдоль фасада
 export const secBX = () => Math.round(winXabs() + Math.min(36, P.winD / 2 - 5));   // разрез Б–Б: через круглое окно
@@ -108,6 +124,7 @@ export function planF1(){
   }
   b += dimS(CLOSET_X + CLOSET_T, Y_CUT, CLOSET_X + CLOSET_T, back1(CLOSET_X), -36, `проход ${cm(back1(CLOSET_X) - Y_CUT)}`, fs*.85);
   b += textS(CLOSET_X/2, (WIND_Y + Y_CUT)/2 + 2, 'кладовка', 'sub', fs*.8, { rot:-90 });
+  b += engS(1, fs);
   b += dimS(0, WIND_Y + 14, CLOSET_X, WIND_Y + 14, 0, cm(CLOSET_X), fs) + dimS(CLOSET_X, WIND_Y + 14, CLOSET_X + CLOSET_T, WIND_Y + 14, -14, cm(CLOSET_T), fs*.8);
   b += textS(cx, FLIGHT_Y*0.635, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, FLIGHT_Y*0.635-20, `${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
   b += textS(cx, FLIGHT_Y+27, `бар · верхний марш, под ним ${U_LOW}–${U_HIGH}`, 'sub', fs*.85);
@@ -141,6 +158,7 @@ export function planF2(){
   b += lineS(STORE_DOOR_X0, STORE_Y, STORE_DOOR_X0, STORE_Y+dw, 'thin') + `<path class="thin" d="M${STORE_DOOR_X1} ${-STORE_Y} A${dw} ${dw} 0 0 0 ${STORE_DOOR_X0} ${-(STORE_Y+dw)}"/>`;
   b += rectS(wx+D.radiator.fromWindowCenter, 3, wx+D.radiator.fromWindowCenter+D.radiator.width, 11, 'ink');
   for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(bm.x0, 0, bm.x1, bm.y1, 'dash');
+  b += engS(2, fs);
   if (BEAMS.length) b += textS((BEAMS[0].x0 + BEAMS[0].x1)/2 + 14, DEPTH2*0.25, `балка, низ ${BEAM_Z}`, 'sub', fs*.65, { rot:-90 });
   b += lineS(-60, SEC_A_Y, LEN2+60, SEC_A_Y, 'sec') + lineS(bx, -40, bx, DEPTH2+63, 'sec');
   b += textS(-150, SEC_A_Y, 'А', 'secT', fs*1.1) + textS(LEN2+145, SEC_A_Y, 'А', 'secT', fs*1.1) + textS(bx, DEPTH2+95, 'Б', 'secT', fs*1.1);

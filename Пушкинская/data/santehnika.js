@@ -14,5 +14,13 @@
    Трубы:   { sys: 'В1' | 'Т3' | 'Т4' | 'К1' | 'К3', d: 50, floor: 1, points: [[x, y, z], …] }   // d — мм
    Приборы: { id: 'М1', type: 'sink' | 'sink2' | 'handsink' | 'dishwasher' | 'coffee' | 'ice' | 'heater' |
               'wc' | 'washbasin' | 'drain' | 'grease' | 'pump', floor: 1, x: 250, y: 420, note: '' } */
+import { floor1, floor2, store } from './razmery.js';
+const farWallX = floor1.width + floor2.backFromStair;   // дальний торец 2 этажа (X от левой стены 1 этажа)
+
 export const pipes = [];
-export const fixtures = [];
+export const fixtures = [
+  // Ввод воды (В1) и выпуск канализации (К1) на 2 этаже: внизу у дальней торцевой стенки,
+  // в углу у стенки склада, в конце прохода (фото 1 от 02.12). Положение — ОЦЕНКА по фото.
+  { id: 'Ст', name: 'Ввод воды и канализация', type: 'riser', floor: 2,
+    x: farWallX - 12, y: store.depth + 30, note: 'существующие, положение по фото' },
+];
