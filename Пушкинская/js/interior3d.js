@@ -221,7 +221,8 @@ function guestBar(gp, m){
   pbox(gp, g.x0, v.x0, g.yBody, g.yBack, 0, H - tT, m.graphite);                    // каркас, лицевой лист
   pbox(gp, g.x0, v.x0, g.yTop, g.yBack, H - tT, H, m.marble);                       // столешница под мрамор
   pbox(gp, g.x0 + 1, v.x0 - 1, g.yTop + 1, g.yTop + 3, H - tT - 0.8, H - tT, m.led);   // подсветка под свесом
-  pbox(gp, v.x0, v.x1, g.yTop, v.y1, 0, zVb, m.graphite);                           // нижний корпус витрины закрыт листом
+  pbox(gp, v.x0, v.x1, g.yBody, g.yBody + g.inside.panel, 0, zVb, m.graphite);     // лист перед нижним корпусом — в плоскости стойки
+  pbox(gp, v.x0 + 0.5, v.x1 - 0.5, v.y0, v.y1, 0, zVb, m.steelDark);                  // нижний корпус витрины
   for (const x of [v.x0 + 1, v.x1 - 1]) for (const y of [v.y0 + 1, v.y1 - 1]) pbox(gp, x - 1, x + 1, y - 1, y + 1, zVb, zVt, m.black);
   pbox(gp, v.x0 + 0.5, v.x1 - 0.5, v.y0 + 0.5, v.y1 - 0.5, zVb, zVt - 4, m.glass);
   pbox(gp, v.x0, v.x1, v.y0, v.y1, zVt - 4, zVt, m.black);

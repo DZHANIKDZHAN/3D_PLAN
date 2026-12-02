@@ -4,7 +4,8 @@
    Координаты данных — см: X вдоль фасада, Y вглубь, Z от пола своего этажа; в three.js (X·S, Z·S, −Y·S). */
 import * as THREE from 'three';
 import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight } from './geometry.js';
-import { points as ELEC_POINTS, lines as ELEC_LINES } from '../data/elektrika.js';
+import { points as ELEC_POINTS } from '../data/elektrika.js';
+import { CABLES, laneOf } from './engineering.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 
@@ -161,23 +162,37 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     else boxAt(g, p.x - w / 2, p.x + w / 2, p.y - 2, p.y + 2, z - h / 2, z + h / 2, m);
   }
 
-  /* ---- ретро-кабель: витой провод на керамических изоляторах ---- */
+  /* ---- ретро-кабели групп на керамических изоляторах: каждая группа — свой кабель (CABLES).
+     На общем участке кабели идут рядами в 4 см: по горизонтали — один под другим, по вертикали — рядом вдоль стены. ---- */
   const insGeo = new THREE.CylinderGeometry(1.1 * S, 1.3 * S, 2.4 * S, 10);
-  const insPos = [];
-  for (const l of ELEC_LINES) {
-    const g = EL(l.floor), pts = l.points.map(q => [q[0], q[1], l.floor === 2 ? q[2] + H1 : q[2]]);
-    for (let i = 1; i < pts.length; i++) {
-      seg(g, pts[i - 1], pts[i], .5, MAT.wire, 6);
-      const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), nI = Math.floor(L / 45);
-      for (let k = 1; k < nI; k++) insPos.push([l.floor, a[0] + (b[0] - a[0]) * k / nI, a[1] + (b[1] - a[1]) * k / nI, a[2] + (b[2] - a[2]) * k / nI]);
+  const insPos = [[], []], done = new Set();
+  const flOf = (a, b) => Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1;
+  const tanAt = (x, y, fl) => { const n = wallNormal({ x, y, floor: fl }); return n ? [-n[1], n[0]] : [1, 0]; };
+  const cab = (A, B, fl) => {
+    const k = [A, B].map(q => q.map(v => Math.round(v * 2)).join(',')).sort().join('|');
+    if (done.has(k)) return; done.add(k);
+    seg(EL(fl), A, B, .55, MAT.wire, 6);
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), nI = Math.floor(L / 45);
+    for (let i = 1; i < nI; i++) insPos[fl - 1].push([A[0] + (B[0] - A[0]) * i / nI, A[1] + (B[1] - A[1]) * i / nI, A[2] + (B[2] - A[2]) * i / nI]);
+  };
+  for (const c of CABLES) for (const p of c.paths) {
+    let prev = null;
+    for (let i = 1; i < p.length; i++) {
+      const a = p[i - 1], b = p[i], fl = flOf(a, b), [lane] = laneOf(a, b, c.group);
+      const vert = Math.hypot(b[0] - a[0], b[1] - a[1]) < 1;
+      const t = vert ? tanAt(a[0], a[1], fl) : null;
+      const off = vert ? [t[0] * lane * 4, t[1] * lane * 4, 0] : [0, 0, -lane * 4];
+      const A = [a[0] + off[0], a[1] + off[1], a[2] + off[2]], B = [b[0] + off[0], b[1] + off[1], b[2] + off[2]];
+      if (prev && Math.hypot(prev[0] - A[0], prev[1] - A[1], prev[2] - A[2]) > .5) cab(prev, A, fl);
+      cab(A, B, fl); prev = B;
     }
   }
-  for (const floor of [1, 2]) {
-    const list = insPos.filter(q => q[0] === floor);
+  for (const fl of [1, 2]) {
+    const list = insPos[fl - 1];
     if (!list.length) continue;
     const im = new THREE.InstancedMesh(insGeo, MAT.ins, list.length), o = new THREE.Object3D();
-    list.forEach((q, i) => { o.position.copy(v3(q[1], q[2], q[3])); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-    EL(floor).add(im);
+    list.forEach((q, i) => { o.position.copy(v3(q[0], q[1], q[2])); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+    EL(fl).add(im);
   }
 
   /* ---- трубы: В1 синяя, К1 серо-коричневая, К1н — напорная ---- */

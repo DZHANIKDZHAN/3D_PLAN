@@ -108,6 +108,32 @@ function groupLenCm(g){
   return [...edges].reduce((sum, e) => sum + edgeLen(e), 0) + tails;
 }
 
+/* ---- раскладка кабелей: каждая группа — отдельный кабель от щита (владелец 03.12.2026) ----
+   Путь кабеля группы — кратчайший по трассам от щита до каждой её розетки; свет (гр.10) — до верха стояка,
+   дальше по этажам — деревом LIGHT_TREE. На общем участке кабели раскладываются по рядам (lane) в порядке групп. */
+const PANEL_OUT = [4, PANEL.y, PANEL.z + (PANEL.h || 0) / 2];     // выход кабелей из верха щита
+const pathTo = k => { const out = [k]; while (PREV.has(k)) { k = PREV.get(k); out.push(k); } return [PANEL_OUT, ...out.reverse().map(n => NODES.get(n))]; };
+const gNum = id => Number(String(id).replace(/\D/g, '')) || 0;
+export const edgeKeyOf = (a, b) => [key(a), key(b)].sort().join('|');
+const EDGE_GROUPS = new Map();
+export const CABLES = groups.filter(g => !g.spare).map(g => {
+  const targets = g.lights ? (RISER_TOP ? [key(RISER_TOP)] : [])
+    : SOCKETS.filter(s => s.group === g.id).map(s => nearest([s.x, s.y, zG(s.floor, s.z)])[0]);
+  const paths = [...new Set(targets)].map(pathTo);
+  for (const p of paths) for (let i = 1; i < p.length; i++) {
+    const e = edgeKeyOf(p[i - 1], p[i]);
+    if (!EDGE_GROUPS.has(e)) EDGE_GROUPS.set(e, new Set());
+    EDGE_GROUPS.get(e).add(g.id);
+  }
+  return { group: g.id, paths };
+});
+/* номер ряда кабеля группы на участке a–b и сколько кабелей там всего */
+export const laneOf = (a, b, gid) => {
+  const set = [...(EDGE_GROUPS.get(edgeKeyOf(a, b)) || [])].sort((x, y) => gNum(x) - gNum(y));
+  return [Math.max(0, set.indexOf(gid)), set.length, set];
+};
+export const MAX_BUNDLE = Math.max(0, ...[...EDGE_GROUPS.values()].map(s => s.size));
+
 /* ---- группы ---- */
 const RHO = 0.0225;                                   // медь при рабочей температуре, Ом·мм²/м (оценка)
 const crossOf = g => Number(String(g.cable || wiring.section || '3×2,5').split('×')[1].replace(',', '.'));

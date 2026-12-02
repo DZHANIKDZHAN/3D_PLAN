@@ -251,3 +251,4 @@ body{margin:0}
 .plan .pnl{fill:var(--floor);stroke:none}
 .plan .ltIn{fill:none;stroke:#b8860b;stroke-width:.9;vector-effect:non-scaling-stroke}
 .plan .ltRail{fill:#2b2b2b;stroke:#2b2b2b;stroke-width:.8;vector-effect:non-scaling-stroke}
+.plan text.cabT{fill:#b45309;font-weight:600;paint-order:stroke;stroke:var(--floor);stroke-width:.35em;stroke-linejoin:round}

@@ -27,7 +27,8 @@ export const GUEST = (() => {
   let x1 = W1 - g.fromRight, x0 = x1 - g.length, front = frontOf(x0, x1);
   const yBack = front - g.aisle, yTop = yBack - g.top.depth, yBody = yBack - g.body.depth;
   x1 = xRight((yTop + yBack) / 2) - g.fromRight; x0 = x1 - g.length; front = frontOf(x0, x1);
-  const v = g.vitrine, vit = { ...v, x0: x1 - v.length, x1, y0: yTop, y1: yTop + v.depth };
+  const v = g.vitrine, vy0 = v.behindSheet ? yBody + g.inside.panel : yTop;   // за лицевым листом стойки
+  const vit = { ...v, x0: x1 - v.length, x1, y0: vy0, y1: vy0 + v.depth };
   let zx = vit.x0;
   const zones = g.zones.map(z => { const len = z.length ?? (zx - x0); const r = { ...z, x0: zx - len, x1: zx }; zx -= len; return r; });
   // LED-экран на лицевой стороне: по центру под нужной зоной, но в пределах столешницы

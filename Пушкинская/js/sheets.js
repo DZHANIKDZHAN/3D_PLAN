@@ -6,7 +6,7 @@ import { W1, L1, T, F1, back1, SW, RAIL_X, FLIGHT_Y, LEN2, DEPTH2, H1, BACK_W, U
   slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X } from './geometry.js';
 import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym } from './plans.js';
 import { BAR_ITEMS, GUEST, TOP_ITEMS } from './bar.js';
-import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, supply, wiring } from './engineering.js';
+import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, CABLES, laneOf, edgeKeyOf, supply, wiring } from './engineering.js';
 import { lines as ELEC_LINES } from '../data/elektrika.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
@@ -85,7 +85,7 @@ function socketsS(floor, fs){
     const g = GROUPS.find(q => q.id === s.group);
     const t1 = `${s.id}·${s.n || 1}${s.usb ? '+USB' : ''}`, t2 = `${g ? g.id : ''} ${hz(s.z)}${s.ip44 ? ' IP44' : ''}${s.kind === 'power' ? ' 32 А' : ''}`;
     if (!n) { o += textS(s.x + r * 1.1, s.y + f * .55, t1, 'skT', f, { anchor: 'start' }) + textS(s.x + r * 1.1, s.y - f * .55, t2, 'skH', f * .85, { anchor: 'start' }); continue; }
-    const d = r * 2.3 + L * f * 2.3, cx = s.x + n[0] * d, cy = s.y + n[1] * d;
+    const d = r * 2.3 + bundleMax(floor) * LANE(fs) + L * f * 2.3, cx = s.x + n[0] * d, cy = s.y + n[1] * d;
     if (L) o += lineS(s.x + n[0] * r * 1.9, s.y + n[1] * r * 1.9, cx - n[0] * f * .9, cy - n[1] * f * .9, 'skLead');
     const anchor = n[0] > 0 ? 'start' : n[0] < 0 ? 'end' : 'middle';
     const dy = n[1] < 0 ? -1 : 1;
@@ -103,23 +103,58 @@ function switchesS(floor, fs){
 }
 /* трассы: открытая прокладка (ГОСТ 21.210, табл. 3, п. 2.1) — линия с Z-образными засечками;
    «на изоляторах» поясняется надписью в условных обозначениях; спуски к розеткам — знак опуска */
+/* кабели групп: каждая группа — своя линия; на общем участке — параллельные линии (ГОСТ 21.210, табл. 3,
+   п. 2.2), над пучком — номера групп. Ряд 0 — у стены, следующие — к середине помещения. */
+const LANE = fs => fs * .22;                                       // шаг параллельных линий кабелей на плане
+const bundleMax = floor => Math.max(1, ...CABLES.flatMap(c => c.paths.flatMap(p => p.slice(1).map((b, i) => {
+  const a = p[i]; return Math.hypot(b[0] - a[0], b[1] - a[1]) >= 1 && (Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1) === floor ? laneOf(a, b, null)[1] : 0;
+}))));
 function cablesS(floor, fs){
+  const sp = LANE(fs), ctr = floor === 1 ? [W1 / 2, 230] : [LEN2 / 2, DEPTH2 / 2];
+  const onFloor = (a, b) => (Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1) === floor;
+  const offs = (a, b, gid) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return null;
+    let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L;
+    if (nx * (ctr[0] - (a[0] + b[0]) / 2) + ny * (ctr[1] - (a[1] + b[1]) / 2) < 0) { nx = -nx; ny = -ny; }
+    const [lane] = laneOf(a, b, gid);
+    return [[a[0] + nx * lane * sp, a[1] + ny * lane * sp], [b[0] + nx * lane * sp, b[1] + ny * lane * sp], nx, ny, L];
+  };
   let o = '';
-  for (const l of ELEC_LINES) if (l.floor === floor) {
-    const pts = l.points.map(p => [p[0], p[1]]);
-    const flat = pts.every(p => Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) < 1);
-    if (flat) { o += dropS(pts[0][0], pts[0][1], fs, l.points.at(-1)[2] > l.points[0][2]); continue; }
-    o += plineS(pts, 'cab');
-    for (let i = 1; i < pts.length; i++) {
-      const [p, q] = [pts[i - 1], pts[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (L < fs * 3) continue;
-      const tx = (q[0] - p[0]) / L, ty = (q[1] - p[1]) / L, nx = -ty, ny = tx, h = fs * .28, n = Math.max(1, Math.floor(L / 90));
-      for (let k = 1; k <= n; k++) {
-        const c = [p[0] + tx * L * k / (n + 1), p[1] + ty * L * k / (n + 1)];
-        o += plineS([[c[0] - tx * h + nx * h, c[1] - ty * h + ny * h], [c[0] + nx * h, c[1] + ny * h], [c[0] - nx * h, c[1] - ny * h], [c[0] + tx * h - nx * h, c[1] + ty * h - ny * h]], 'cabZ');
-      }
+  const bundles = new Map();
+  for (const c of CABLES) for (const p of c.paths) {
+    let pts = [];
+    const flush = () => { if (pts.length > 1) o += plineS(pts, 'cab'); pts = []; };
+    for (let i = 1; i < p.length; i++) {
+      const a = p[i - 1], b = p[i];
+      if (!onFloor(a, b)) { flush(); continue; }
+      const q = offs(a, b, c.group);
+      if (!q) continue;                                   // вертикальный участок — в плане точка
+      pts.push(q[0], q[1]);
+      const k = edgeKeyOf(a, b);
+      if (!bundles.has(k)) bundles.set(k, { a, b, nx: q[2], ny: q[3], L: q[4] });
     }
-    if (pts.length > 1 && l.points.at(-1)[2] !== l.points.at(-2)[2] && Math.hypot(pts.at(-1)[0] - pts.at(-2)[0], pts.at(-1)[1] - pts.at(-2)[1]) < 1) o += dropS(pts.at(-1)[0], pts.at(-1)[1], fs);
+    flush();
+  }
+  for (const { a, b, nx, ny, L } of bundles.values()) {            // засечки открытой прокладки и номера групп
+    if (L < fs * 3) continue;
+    const [, n, set] = laneOf(a, b, null), tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, h = fs * .2;
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    for (let lane = 0; lane < n; lane++) {
+      const c = [m[0] + nx * lane * sp, m[1] + ny * lane * sp];
+      o += plineS([[c[0] - tx * h + nx * h, c[1] - ty * h + ny * h], [c[0] + nx * h, c[1] + ny * h], [c[0] - nx * h, c[1] - ny * h], [c[0] + tx * h - nx * h, c[1] + ty * h - ny * h]], 'cabZ');
+    }
+    if (L > fs * 6) {
+      const lab = n > 1 ? `гр.${set.map(g => g.replace('гр.', '')).join(', ')}` : set[0];
+      const t = [m[0] + tx * fs * 2.2 + nx * (n * sp + fs * .45), m[1] + ty * fs * 2.2 + ny * (n * sp + fs * .45)];
+      const ang = Math.abs(tx) > Math.abs(ty) ? 0 : -90;
+      o += textS(t[0], t[1], lab, 'cabT', fs * .42, { rot: ang });
+    }
+  }
+  for (const l of ELEC_LINES) {                                      // опуски к розеткам и подъёмы
+    const fl = l.floor === 2 ? 2 : 1; if (fl !== floor) continue;
+    const pts = l.points;
+    if (pts.every(q => Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]) < 1)) o += dropS(pts[0][0], pts[0][1], fs, pts.at(-1)[2] > pts[0][2]);
+    else if (Math.hypot(pts.at(-1)[0] - pts.at(-2)[0], pts.at(-1)[1] - pts.at(-2)[1]) < 1 && pts.at(-1)[2] !== pts.at(-2)[2]) o += dropS(pts.at(-1)[0], pts.at(-1)[1], fs);
   }
   return o;
 }
@@ -298,8 +333,7 @@ export function vkPlan2(){
   sp.s2.forEach(w => { b += wallPolys(w); }); sp.inner.forEach(w => { b += wallPolys(w); });
   b += `<g class="faint">${hall2S(fs, sp.wx, { pipes: false, lights: false })}</g>`;
   b += pipesS(2, fs) + engS(2, fs);
-  b += textS(365, DEPTH2 + 28, '↑ подъём на +2,200', 'pNote', fs * .45);
-  b += textS(150, DEPTH2 + 52, 'над верхним маршем по задней стене на +2,200…+2,250', 'pNote', fs * .45);
+  b += textS(520, DEPTH2 + 40, 'В1 и К1н — одной прямой по задней стене на +0,100: за диванами и над верхним маршем, без подъёмов', 'pNote', fs * .45);
   b += textS(10, -30, '↓ в углу — вниз через отверстие в площадке, под мойку 1 этажа', 'pNote', fs * .45, { anchor: 'start' });
   return svgDoc('v2', -160, LEN2 + 160, -70, DEPTH2 + 80, fs, b, 'Водоснабжение и канализация 2 этажа');
 }
@@ -356,6 +390,8 @@ export function gbPlan(){
   b += rectS(g.x0, g.yTop, v.x0, g.yBack, 'gb') + lineS(g.x0, g.yBody, v.x0, g.yBody, 'dash');
   b += lineS(g.x0, g.yTop + 1.5, v.x0, g.yTop + 1.5, 'led');
   b += rectS(v.x0, v.y0, v.x1, v.y1, 'eq') + textS((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, 'ниша витрины', 'sub', fs * .7);
+  b += rectS(v.x0, g.yBody, v.x1, g.yBody + g.inside.panel, 'sheet');                 // лист перед корпусом витрины
+  b += dimS(v.x0 + 8, g.yTop, v.x0 + 8, v.y0, 0, dec(v.y0 - g.yTop), fs * .7);
   const cy = (g.yTop + g.yBack) / 2;
   for (const z of g.zones) {
     if (z.x0 > g.x0 + 1) b += lineS(z.x0, g.yBody, z.x0, g.yBack, 'thin');
@@ -369,6 +405,7 @@ export function gbPlan(){
   b += dimS(g.x0, g.yTop, g.x0, g.yBack, 16, g.top.depth, fs) + dimS(g.x0 + 10, g.yTop, g.x0 + 10, g.yBody, 0, g.top.overhang, fs * .7);
   b += dimS(v.x1, v.y0, v.x1, v.y1, -16, dec(v.depth), fs);
   b += textS((g.x0 + v.x0) / 2, g.yTop - 8, 'сторона гостя — свес с LED-подсветкой', 'sub', fs * .7);
+  b += textS((v.x0 + v.x1) / 2, g.yTop - 8, 'лист в плоскости стойки', 'sub', fs * .6);
   b += textS((g.x0 + v.x0) / 2, g.yBack + 28, 'сторона бариста — открыто, без дверец', 'sub', fs * .7);
   return svgDoc('gbp', ...box, fs, b, 'Гостевой бар — вид сверху');
 }
