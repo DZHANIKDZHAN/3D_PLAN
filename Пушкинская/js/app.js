@@ -12,8 +12,8 @@ import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOO
 import { EYE, SPOTS, tryMove } from './walk-zones.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
-import { planF1, planF2, sectionA, sectionB, planBar } from './plans.js';
-import { BAR_ITEMS, BAR_LEN, BAR_GAP, COUNTER } from './bar.js';
+import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from './plans.js';
+import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST } from './bar.js';
 
 const $ = id => document.getElementById(id);
 const S = 0.01;   // см → м для 3D
@@ -721,6 +721,7 @@ function renderPlans(){
   $('svg-secA').innerHTML = sectionA();
   $('svg-secB').innerHTML = sectionB();
   $('svg-bar').innerHTML = planBar();
+  $('svg-bar-front').innerHTML = elevGuest();
   $('cap-h2').textContent = `отметка +${H1} · сетка 1 м`;
 }
 
@@ -732,8 +733,14 @@ function renderBarList(){
   rows.push(BAR_GAP >= 0
     ? `<li><b>Зазор</b> до правой стены — ${dec(BAR_GAP)}</li>`
     : `<li><b>Не помещается:</b> оборудование ${dec(BAR_LEN)}, а стена ${dec(BAR_LEN + BAR_GAP)} — лишние ${dec(-BAR_GAP)} <span class="est">решить</span></li>`);
-  rows.push(`<li><b>Проход бариста</b> — ${COUNTER.aisle} от оборудования до стойки</li>`);
-  rows.push(`<li><b>Барная стойка</b> — ${COUNTER.length} × ${COUNTER.depth}, высота ${COUNTER.height}, от левой стены ${COUNTER.fromLeft} <span class="est">оценка</span></li>`);
+  const g = GUEST, v = g.vit, est = t => ` <span class="est">${t}</span>`;
+  rows.push(`<li><b>Проход бариста</b> — ${g.aisle} от холодильных столов до стойки, за витриной ${dec(g.vitAisle)}</li>`);
+  rows.push(`<li><b>Гостевой бар</b> — ${g.length} от правой стены. ${g.top.finish[0].toUpperCase()}${g.top.finish.slice(1)}, глубина ${g.top.depth}; ${g.body.finish}, глубина ${g.body.depth}. Высота ${g.height}${est('оценка')}</li>`);
+  rows.push(`<li><b>Витрина</b> ${v.model}, встраиваемая — ${dec(v.length)} × ${dec(v.depth)}, высота ${v.h}${est('уточняется')}</li>`);
+  rows.push(`<li><b>На столешнице</b> справа налево: ${g.zones.map(z => z.name.toLowerCase()).join(', ')}${est('места примерные')}</li>`);
+  const sc = g.screen;
+  rows.push(`<li><b>LED-экран</b> на фасаде под кассой — ${sc.cols}×${sc.rows} модуля ${sc.module.w}×${sc.module.h}, всего ${sc.w}×${sc.h}${est('положение примерное')}</li>`);
+  if (g.passLeft < 60) rows.push(`<li><b>Проход за стойку</b> слева, между стойкой и лестницей, — всего ${cm(g.passLeft)}${est('решить')}</li>`);
   $('bar-list').innerHTML = rows.join('');
 }
 

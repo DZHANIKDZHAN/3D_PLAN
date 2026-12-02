@@ -2,7 +2,7 @@
 // Печатает всё, что рассчитано из data/razmery.js, и ищет противоречия. Код выхода 1 — есть ошибки.
 // Заодно строит все чертежи, чтобы убедиться, что они собираются без ошибок.
 import * as G from '../js/geometry.js';
-import { planF1, planF2, sectionA, sectionB, planBar } from '../js/plans.js';
+import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from '../js/plans.js';
 import * as B from '../js/bar.js';
 
 const { D } = G;
@@ -27,7 +27,8 @@ const rows = [
   ['Проход у склада', `${G.PASSAGE.w} × ${G.PASSAGE.d}`],
   ['Бар: линия оборудования / зазор до правой стены', `${B.BAR_LEN.toFixed(1)} / ${(G.BACK_W - B.BAR_LEN).toFixed(1)}`],
   ['Бар: передняя кромка оборудования у стойки (Y)', G.cm(B.EQ_FRONT)],
-  ['Бар: стойка X / Y', `${B.COUNTER.x0}–${B.COUNTER.x1} / ${G.cm(B.COUNTER.y0)}–${G.cm(B.COUNTER.y1)}`],
+  ['Гостевой бар X / Y', `${B.GUEST.x0.toFixed(1)}–${B.GUEST.x1.toFixed(1)} / ${G.cm(B.GUEST.yTop)}–${G.cm(B.GUEST.yBack)}`],
+  ['Гостевой бар: проход за витриной / слева у лестницы', `${B.GUEST.vitAisle.toFixed(1)} / ${B.GUEST.passLeft.toFixed(1)}`],
 ];
 for (const [k, v] of rows) console.log(`  ${k.padEnd(48)} ${v}`);
 console.log('');
@@ -50,13 +51,18 @@ warn(Math.abs(G.AREA2 - 41.2) / 41.2 < 0.1, `площадь 2 этажа ${G.m2(
 
 warn(B.BAR_GAP >= 0, `оборудование бара (${B.BAR_LEN.toFixed(1)}) длиннее задней стены (${G.BACK_W}) на ${(-B.BAR_GAP).toFixed(1)} — показано на схеме, решает владелец`);
 ok(B.BAR_GAP > -10, 'оборудование бара намного длиннее задней стены — проверьте длины в data/oborudovanie.js');
-ok(B.COUNTER.x1 <= G.W1, 'барная стойка выходит за правую стену');
-ok(B.COUNTER.y0 > G.Y_CUT, 'барная стойка заходит в кладовку под лестницей');
-warn(B.COUNTER.x0 >= G.SW || G.soffitAt(B.COUNTER.y1) >= 200, 'барная стойка начинается под нижним маршем, где низко');
-warn(G.W1 - B.COUNTER.x1 >= 60 || B.COUNTER.x0 >= 60, 'бариста негде пройти за стойку: проход меньше 60 с обеих сторон');
+const GB = B.GUEST;
+ok(GB.x0 > 0 && GB.x1 <= G.W1 + 0.01, 'гостевой бар не помещается между стенами');
+ok(GB.yTop > G.Y_CUT, 'гостевой бар заходит в кладовку под лестницей');
+ok(GB.vit.length < GB.length, 'витрина длиннее всего гостевого бара');
+ok(GB.zones.every(z => z.x1 - z.x0 > 0), 'места на столешнице (касса, урна, выдача) не помещаются');
+ok(GB.screen.x0 >= GB.x0 && GB.screen.x1 <= GB.vit.x0, 'LED-экран заходит на витрину или за край стойки');
+ok(GB.screen.z0 > 0, 'LED-экран ниже пола');
+warn(GB.passLeft >= 60, `проход за стойку слева, у лестницы, всего ${GB.passLeft.toFixed(1)} — бариста не пройти`);
+warn(GB.vitAisle >= 80, `за витриной остаётся ${GB.vitAisle.toFixed(1)} — тесно`);
 warn(Math.max(...B.BAR_ITEMS.map(i => i.h)) <= G.U_LOW, 'оборудование бара выше низа верхнего марша');
 
-for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar]]) {
+for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }

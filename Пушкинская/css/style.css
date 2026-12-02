@@ -166,6 +166,17 @@ body{margin:0}
 .plan .eq{fill:var(--accent-soft);fill-opacity:.9;stroke:var(--accent);stroke-width:1.2;vector-effect:non-scaling-stroke}
 .plan .eqc{fill:var(--warn-soft);fill-opacity:.9;stroke:var(--warn);stroke-width:1.2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
 .plan text.in{stroke:none}
+.plan .gb{fill:var(--warn-soft);fill-opacity:.92;stroke:var(--warn);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.plan .led{stroke:#ff7a1a;stroke-width:2.6;fill:none;vector-effect:non-scaling-stroke}
+.plan .hole{fill:var(--muted);fill-opacity:.25;stroke:var(--ink);stroke-width:1;vector-effect:non-scaling-stroke}
+.plan .zone{fill:none;stroke:var(--warn);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.plan .scr{fill:#15171a;stroke:#ff7a1a;stroke-width:1;vector-effect:non-scaling-stroke}
+.plan .scr.hid{stroke-dasharray:4 3}
+.plan text.scrT{fill:#ff9a40;stroke:none;font-weight:600}
+.plan .sheet{fill:#6e747b;stroke:#4a4f55;stroke-width:1;vector-effect:non-scaling-stroke}
+.plan .top{fill:#26272a;stroke:#111;stroke-width:1;vector-effect:non-scaling-stroke}
+.plan .vglass{fill:var(--accent-soft);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.plan text.onDark{fill:#f2f2f2;stroke:none}
 .bar-list{margin:10px 0 4px}
 .bar-list b{font-weight:600}
 .bar-list .est{font:500 12px var(--f-mono);color:var(--warn);background:var(--warn-soft);padding:0 6px;border-radius:5px}
