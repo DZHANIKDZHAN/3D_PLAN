@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612022250">
+<link rel="stylesheet" href="css/style.css?v=202612022309">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -29,6 +29,7 @@
   <nav class="tabs" role="tablist" aria-label="Разделы">
     <button role="tab" id="tab-model" data-tab="model" aria-selected="true">3D-модель</button>
     <button role="tab" id="tab-plan-1" data-tab="plan-1" aria-selected="false">План 1 этажа</button>
+    <button role="tab" id="tab-bar" data-tab="bar" aria-selected="false">Бар</button>
     <button role="tab" id="tab-plan-2" data-tab="plan-2" aria-selected="false">План 2 этажа</button>
     <button role="tab" id="tab-sections" data-tab="sections" aria-selected="false">Разрезы</button>
   </nav>
@@ -100,6 +101,13 @@
         <p class="hint">Пунктир внутри — край пола 2 этажа над головой. Справа за стеной соседнее помещение: над ним продолжается зал 2 этажа. На телефоне схему можно листать вбок и увеличивать двумя пальцами.</p>
       </section>
 
+      <section id="view-bar" role="tabpanel" aria-labelledby="tab-bar" hidden>
+        <p class="cap">Барная зона <span>1 этаж · вдоль задней стены, под верхним маршем · сетка 50 см</span></p>
+        <div class="sheet" id="svg-bar"></div>
+        <ul class="list plain bar-list" id="bar-list"></ul>
+        <p class="hint">Вид сверху, вход внизу. Голубые прямоугольники — оборудование у задней стены слева направо: <span id="bar-mat"></span>. Оранжевый пунктир и оранжевые размеры — барная стойка, её размеры пока оценка. Серый пунктир — край лестницы над головой. ЩР — электрощит на левой стене. 3D бара появится после того, как схема будет согласована.</p>
+      </section>
+
       <section id="view-plan-2" role="tabpanel" aria-labelledby="tab-plan-2" hidden>
         <p class="cap">План 2 этажа <span id="cap-h2">сетка 1 м</span></p>
         <div class="sheet" id="svg-plan2"></div>
@@ -154,8 +162,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/geometry.js":"./js/geometry.js?v=202612022250","./js/plans.js":"./js/plans.js?v=202612022250","./js/walk-zones.js":"./js/walk-zones.js?v=202612022250","./data/elektrika.js":"./data/elektrika.js?v=202612022250","./data/mebel.js":"./data/mebel.js?v=202612022250","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612022250","./data/otdelka.js":"./data/otdelka.js?v=202612022250","./data/razmery.js":"./data/razmery.js?v=202612022250","./data/santehnika.js":"./data/santehnika.js?v=202612022250"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612022309","./js/geometry.js":"./js/geometry.js?v=202612022309","./js/plans.js":"./js/plans.js?v=202612022309","./js/walk-zones.js":"./js/walk-zones.js?v=202612022309","./data/elektrika.js":"./data/elektrika.js?v=202612022309","./data/mebel.js":"./data/mebel.js?v=202612022309","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612022309","./data/otdelka.js":"./data/otdelka.js?v=202612022309","./data/razmery.js":"./data/razmery.js?v=202612022309","./data/santehnika.js":"./data/santehnika.js?v=202612022309"}}
 </script>
-<script type="module" src="js/app.js?v=202612022250"></script>
+<script type="module" src="js/app.js?v=202612022309"></script>
 </body>
 </html>

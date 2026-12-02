@@ -2,7 +2,8 @@
 // Печатает всё, что рассчитано из data/razmery.js, и ищет противоречия. Код выхода 1 — есть ошибки.
 // Заодно строит все чертежи, чтобы убедиться, что они собираются без ошибок.
 import * as G from '../js/geometry.js';
-import { planF1, planF2, sectionA, sectionB } from '../js/plans.js';
+import { planF1, planF2, sectionA, sectionB, planBar } from '../js/plans.js';
+import * as B from '../js/bar.js';
 
 const { D } = G;
 let errors = 0, warns = 0;
@@ -24,6 +25,9 @@ const rows = [
   ['2 этаж: зал без склада, м²', G.m2(G.AREA2 - G.AREA_STORE)],
   ['Второй свет', `${G.cm(G.VOID.w)} × ${G.cm(G.VOID.d)}`],
   ['Проход у склада', `${G.PASSAGE.w} × ${G.PASSAGE.d}`],
+  ['Бар: линия оборудования / зазор до правой стены', `${B.BAR_LEN} / ${(G.BACK_W - B.BAR_LEN).toFixed(1)}`],
+  ['Бар: передняя кромка оборудования (Y)', G.cm(B.EQ_FRONT)],
+  ['Бар: стойка X / Y', `${B.COUNTER.x0}–${B.COUNTER.x1} / ${G.cm(B.COUNTER.y0)}–${G.cm(B.COUNTER.y1)}`],
 ];
 for (const [k, v] of rows) console.log(`  ${k.padEnd(48)} ${v}`);
 console.log('');
@@ -44,7 +48,14 @@ warn(Math.abs(G.DEPTH2 - G.DEPTH2_FAR) <= 5, `торцы 2 этажа отлич
 warn(Math.abs(G.AREA1 - 17.2) / 17.2 < 0.1, `площадь 1 этажа ${G.m2(G.AREA1)} м² против 17,2 по объявлению`);
 warn(Math.abs(G.AREA2 - 41.2) / 41.2 < 0.1, `площадь 2 этажа ${G.m2(G.AREA2)} м² против 41,2 по объявлению`);
 
-for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB]]) {
+ok(B.BAR_GAP >= 0, `оборудование бара (${B.BAR_LEN}) длиннее задней стены (${G.BACK_W})`);
+ok(B.COUNTER.x1 <= G.W1, 'барная стойка выходит за правую стену');
+ok(B.COUNTER.y0 > G.Y_CUT, 'барная стойка заходит в кладовку под лестницей');
+warn(B.COUNTER.x0 >= G.SW || G.soffitAt(B.COUNTER.y1) >= 200, 'барная стойка начинается под нижним маршем, где низко');
+warn(G.W1 - B.COUNTER.x1 >= 60 || B.COUNTER.x0 >= 60, 'бариста негде пройти за стойку: проход меньше 60 с обеих сторон');
+warn(B.BAR_H <= G.U_LOW, 'оборудование бара выше низа верхнего марша');
+
+for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }
