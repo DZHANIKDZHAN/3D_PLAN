@@ -177,6 +177,13 @@ body{margin:0}
 .plan .top{fill:#26272a;stroke:#111;stroke-width:1;vector-effect:non-scaling-stroke}
 .plan .vglass{fill:var(--accent-soft);fill-opacity:.55;stroke:var(--accent);stroke-width:1.4;vector-effect:non-scaling-stroke}
 .plan text.onDark{fill:#f2f2f2;stroke:none}
+.plan .fu{fill:#e9dcc6;stroke:#7a5a2e;stroke-width:1.1;vector-effect:non-scaling-stroke}
+.plan .fub{fill:#7a5a2e;fill-opacity:.45}
+.plan .shelf{fill:var(--void);stroke:var(--muted);stroke-width:1;stroke-dasharray:5 3;vector-effect:non-scaling-stroke}
+.plan .fx{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.1;vector-effect:non-scaling-stroke}
+.plan .wn{fill:var(--warn);fill-opacity:.85}
+.plan .pipe{stroke:#1f6fd1;stroke-width:2;stroke-dasharray:10 5;fill:none;vector-effect:non-scaling-stroke}
+.plan text.ft{fill:#3b2a14}
 .bar-list{margin:10px 0 4px}
 .bar-list b{font-weight:600}
 .bar-list .est{font:500 12px var(--f-mono);color:var(--warn);background:var(--warn-soft);padding:0 6px;border-radius:5px}

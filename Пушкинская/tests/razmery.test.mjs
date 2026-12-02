@@ -4,6 +4,8 @@
 import * as G from '../js/geometry.js';
 import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from '../js/plans.js';
 import * as B from '../js/bar.js';
+import { furniture } from '../data/mebel.js';
+import { equipment } from '../data/oborudovanie.js';
 
 const { D } = G;
 let errors = 0, warns = 0;
@@ -61,6 +63,18 @@ ok(GB.screen.z0 > 0, 'LED-экран ниже пола');
 warn(GB.passLeft >= 60, `проход за стойку слева, у лестницы, всего ${GB.passLeft.toFixed(1)} — бариста не пройти`);
 warn(GB.vitAisle >= 80, `за витриной остаётся ${GB.vitAisle.toFixed(1)} — тесно`);
 warn(Math.max(...B.BAR_ITEMS.map(i => i.h)) <= G.U_LOW, 'оборудование бара выше низа верхнего марша');
+
+// мебель и оборудование 2 этажа: внутри зала, не в проёме второго света и лестницы, не друг на друге
+const box = f => { const q = (f.rot || 0) % 180 === 0; const w = q ? f.w : f.d, d = q ? f.d : f.w; return { n: f.id + ' ' + f.name, x0: f.x - w/2, x1: f.x + w/2, y0: f.y - d/2, y1: f.y + d/2 }; };
+const f2 = [...furniture, ...equipment].filter(f => f.floor === 2).map(box);
+for (const b of f2) {
+  ok(b.x0 >= 0 && b.x1 <= G.LEN2 && b.y0 >= 0 && b.y1 <= G.back2((b.x0 + b.x1) / 2), `${b.n}: выходит за стены 2 этажа`);
+  ok(!(b.x0 < G.RAIL_X && b.y0 < G.FLIGHT_Y), `${b.n}: стоит над вторым светом или лестницей`);
+}
+for (let i = 0; i < f2.length; i++) for (let j = i + 1; j < f2.length; j++) {
+  const a = f2[i], c = f2[j];
+  ok(a.x1 <= c.x0 || c.x1 <= a.x0 || a.y1 <= c.y0 || c.y1 <= a.y0, `${a.n} и ${c.n} стоят друг на друге`);
+}
 
 for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }

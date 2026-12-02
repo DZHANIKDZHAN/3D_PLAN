@@ -6,7 +6,10 @@ import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back
   PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z, CLOSET_X, CLOSET_T, Y_CUT, STAIR_T, soffitAt,
   partTop, BACK_W } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
-import { fixtures as FIXTURES } from '../data/santehnika.js';
+import { fixtures as FIXTURES, pipes as PIPES } from '../data/santehnika.js';
+import { furniture as FURNITURE } from '../data/mebel.js';
+import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
+import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
 import { BAR_ITEMS, BAR_LEN, BAR_GAP, EQ_FRONT, GUEST, frontOf } from './bar.js';
 
 /* щит и ввод коммуникаций на плане нужного этажа */
@@ -303,6 +306,51 @@ export function planF1(){
   return svgDoc('p1', -180, VBX1, yc-129, L1+60, fs, b, 'План 1 этажа с размерами');
 }
 
+/* мебель, оборудование и сантехника по центру x/y с поворотом rot (против часовой).
+   При rot 0 спинка со стороны фасада — в SVG это низ (y = −Y). Подпись всегда стоит прямо. */
+const ITEM_LABEL = { sofa: 'диван', armchair: 'кресло', chair: 'стул', shelf: 'стеллаж', wc: 'унитаз', washbasin: 'раковина' };
+function itemS(f, fs, cls){
+  const w = f.w, d = f.d, rot = f.rot || 0;
+  let s = `<g transform="translate(${r1(f.x)} ${r1(-f.y)}) rotate(${-rot})"><rect class="${cls}" x="${r1(-w/2)}" y="${r1(-d/2)}" width="${w}" height="${d}" rx="2"/>`;
+  if (f.type === 'sofa' || f.type === 'armchair') {
+    const bt = 14, at = 13;
+    s += `<rect class="fub" x="${r1(-w/2)}" y="${r1(d/2 - bt)}" width="${w}" height="${bt}"/>`;
+    s += `<rect class="fub" x="${r1(-w/2)}" y="${r1(-d/2)}" width="${at}" height="${d - bt}"/><rect class="fub" x="${r1(w/2 - at)}" y="${r1(-d/2)}" width="${at}" height="${d - bt}"/>`;
+  } else if (f.type === 'chair') s += `<rect class="fub" x="${r1(-w/2 + 3)}" y="${r1(d/2 - 7)}" width="${w - 6}" height="7"/>`;
+  else if (f.type === 'wc') s += `<ellipse class="thin" cx="${r1(-w/2 + 38)}" cy="0" rx="22" ry="16"/>`;
+  else if (f.type === 'washbasin') s += `<ellipse class="thin" cx="0" cy="${r1(-d/2 + 22)}" rx="18" ry="13"/>`;
+  const lab = ITEM_LABEL[f.type] ?? (f.type === 'table' ? (f.w >= 150 ? 'стол' : 'столик') : f.name.toLowerCase());
+  const vw = rot % 180 === 0 ? w : d, vh = rot % 180 === 0 ? d : w, tall = vh > vw * 1.6;
+  const fz = Math.min(fs*.5, ((tall ? vh : vw) - 4) / (lab.length * .62));
+  s += `<g transform="rotate(${rot})"><text class="ft in" x="0" y="0" font-size="${r1(fz)}" text-anchor="middle" dominant-baseline="central"${tall ? ' transform="rotate(-90)"' : ''}>${lab}</text></g>`;
+  return s + '</g>';
+}
+function hall2S(fs, wx){
+  let s = '';
+  // трасса коммуникаций
+  for (const p of PIPES) if (p.floor === 2) s += plineS(p.points, 'pipe');
+  // перепланировка: новые стены и двери
+  for (const p of PARTITIONS) if (p.floor === 2) {
+    const y1 = typeof p.y1 === 'number' ? p.y1 : back2(p.x);
+    s += rectS(p.x, p.y0, p.x + p.t, y1, 'wn');
+    s += textS(p.x - 9, (p.y0 + y1) / 2, 'новая стена', 'dt q', fs*.48, { rot:-90 });
+  }
+  for (const dr of NEW_DOORS) if (dr.floor === 2 && dr.wall === 'склад-зал') {
+    const x0 = STORE_X, x1 = STORE_X + STORE_T, y0 = dr.from, y1 = dr.from + dr.width;
+    s += rectS(x0 - 1, y0, x1 + 1, y1, 'fl') + lineS(x0, y0, x1, y0, 'thin') + lineS(x0, y1, x1, y1, 'thin');
+    s += lineS(x1, y0, x1 + dr.width, y0, 'thin') + `<path class="thin" d="M${r1(x1 + dr.width)} ${r1(-y0)} A${dr.width} ${dr.width} 0 0 0 ${r1(x1)} ${r1(-y1)}"/>`;
+    s += textS(x0 - 10, (y0 + y1) / 2, `дверь ${dr.width}`, 'dt q', fs*.48, { rot:-90 });
+  }
+  // подушка в круглом окне
+  s += rectS(wx - 42, -26, wx + 42, -5, 'dash') + textS(wx, -44, 'подушка в окне', 'sub', fs*.55);
+  for (const f of FURNITURE) if (f.floor === 2) s += itemS(f, fs, f.type === 'shelf' ? 'shelf' : 'fu');
+  for (const e of EQUIPMENT) if (e.floor === 2) s += itemS({ ...e, type: 'other', name: 'киоск' }, fs, 'eq');
+  // старая дверь склада теперь открывается в санузел — до решения владельца рисуется как есть
+  for (const f of FIXTURES) if (f.floor === 2 && f.w) s += itemS(f, fs, 'fx');
+  s += textS((SW + STORE_X) / 2 + 40, back2(500) + 48, 'за диванами 10 см — трасса воды и канализации', 'sub', fs*.55);
+  return s;
+}
+
 export function planF2(){
   const fs = 22, sp = buildSpec(), wx = sp.wx, s = P.slope, hx = (RAIL_X + STORE_X) / 2, sx = (STORE_X + LEN2) / 2, bx = secBX();
   let b = gridS(-180, LEN2+180, -220, DEPTH2+163, 100);
@@ -318,6 +366,7 @@ export function planF2(){
   b += lineS(STORE_DOOR_X0, STORE_Y, STORE_DOOR_X0, STORE_Y+dw, 'thin') + `<path class="thin" d="M${STORE_DOOR_X1} ${-STORE_Y} A${dw} ${dw} 0 0 0 ${STORE_DOOR_X0} ${-(STORE_Y+dw)}"/>`;
   b += rectS(wx+D.radiator.fromWindowCenter, 3, wx+D.radiator.fromWindowCenter+D.radiator.width, 11, 'ink');
   for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(bm.x0, 0, bm.x1, bm.y1, 'dash');
+  b += hall2S(fs, wx);
   b += engS(2, fs);
   if (BEAMS.length) b += textS((BEAMS[0].x0 + BEAMS[0].x1)/2 + 14, DEPTH2*0.25, `балка, низ ${BEAM_Z}`, 'sub', fs*.65, { rot:-90 });
   b += lineS(-60, SEC_A_Y, LEN2+60, SEC_A_Y, 'sec') + lineS(bx, -40, bx, DEPTH2+63, 'sec');
@@ -327,7 +376,9 @@ export function planF2(){
   b += textS((SW+W1)/2, FLIGHT_Y+53, 'марш снизу', 'sub', fs*.75);
   b += textS(hx, DEPTH2*0.573, 'Зал 2 этажа', 'lbl', fs*1.3) + textS(hx, DEPTH2*0.573-30, `${cm(LEN2-RAIL_X)} × ${cm(DEPTH2)} · ${m2(AREA2-AREA_STORE)} м² без склада`, 'sub', fs*.8);
   b += textS(sx, DEPTH2*0.573, 'Склад', 'lbl', fs*1.1) + textS(sx, DEPTH2*0.573-28, `${D.store.alongFacade} × ${STORE_Y}`, 'sub', fs*.8) + textS(sx, 140, `h ${D.store.heightHigh} / ${D.store.heightLow}`, 'sub', fs*.75);
-  b += textS(LEN2-48, STORE_Y+84, 'проход', 'lbl', fs*.85) + textS(LEN2-48, STORE_Y+56, `${PASSAGE.w} × ${PASSAGE.d}`, 'sub', fs*.7);
+  const room2 = PARTITIONS.find(p => p.floor === 2 && p.room)?.room;
+  if (room2) b += textS(sx + 15, DEPTH2 - 18, room2, 'lbl', fs*.75);
+  else b += textS(LEN2-48, STORE_Y+84, 'проход', 'lbl', fs*.85) + textS(LEN2-48, STORE_Y+56, `${PASSAGE.w} × ${PASSAGE.d}`, 'sub', fs*.7);
   b += textS(wx, Math.max(s, 40) + 20, `окно ⌀ ${P.winD}`, 'dt q', fs*.75);
   b += dimS(0,0,SW,0,-90,cm(SW),fs) + dimS(SW,0,RAIL_X,0,-90,cm(RAIL_X-SW),fs) + dimS(RAIL_X,0,STORE_X,0,-90,cm(STORE_X-RAIL_X),fs) + dimS(STORE_X,0,LEN2,0,-90,cm(LEN2-STORE_X),fs);
   b += dimS(0,0,LEN2,0,-150,cm(LEN2),fs);

@@ -14,6 +14,9 @@ import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from './plans.js';
 import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST } from './bar.js';
+import { furniture as FURNITURE } from '../data/mebel.js';
+import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
+import { partitions as PARTITIONS, newDoors as NEW_DOORS } from '../data/otdelka.js';
 
 const $ = id => document.getElementById(id);
 const S = 0.01;   // см → м для 3D
@@ -725,6 +728,25 @@ function renderPlans(){
   $('cap-h2').textContent = `отметка +${H1} · сетка 1 м`;
 }
 
+/* список под планом 2 этажа: мебель одинаковых моделей вместе, затем перепланировка и санузел */
+function renderF2List(){
+  const est = t => ` <span class="est">${t}</span>`, groups = new Map();
+  for (const f of FURNITURE) if (f.floor === 2) {
+    const key = f.model || `${f.name} ${f.w}×${f.d}`, g = groups.get(key) || { f, n: 0 };
+    g.n++; groups.set(key, g);
+  }
+  const title = f => f.model && f.model.startsWith(f.name) ? `<b>${f.model}</b>` : `<b>${f.name}</b>${f.model ? ` — ${f.model}` : ''}`;
+  const rows = [...groups.values()].map(({ f, n }) =>
+    `<li>${title(f)}, ${f.w} × ${f.d}${f.h ? ` × ${f.h}` : ''}${n > 1 ? ` · ${n} шт.` : ''}`
+    + `${f.type === 'shelf' || !f.model && f.type !== 'shelf' ? est(f.type === 'shelf' ? 'оценка' : 'модель не выбрана') : ''}</li>`);
+  for (const e of EQUIPMENT) if (e.floor === 2) rows.push(`<li><b>${e.name}</b> ${e.note || ''} — ${e.w} × ${e.d}${est('размер примерный')}</li>`);
+  rows.push(`<li><b>Подушка в круглом окне</b> — чтобы сидеть на окне</li>`);
+  for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа${est('где дверь в санузел — уточнить')}</li>`);
+  for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}${est('ширина уточняется')}</li>`);
+  rows.push(`<li><b>Диваны и кресла у задней стены</b> — в 10 см от неё: за ними трасса воды и канализации</li>`);
+  $('f2-list').innerHTML = rows.join('');
+}
+
 /* список оборудования под схемой бара — из data/oborudovanie.js и data/mebel.js */
 function renderBarList(){
   const dec = v => String(Math.round(v * 10) / 10).replace('.', ',');
@@ -772,6 +794,7 @@ syncInputs();
 buildScene();
 renderPlans();
 renderBarList();
+renderF2List();
 resize();
 goTo('overview', true);
 updateMe();
