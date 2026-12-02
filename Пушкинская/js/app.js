@@ -8,7 +8,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOOR_U1, F1, back1, SW, R, RISERS, LOW_N, LOW_L,
   UP_N, D2, LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, partTop, windPoly, W2, LEN2, DEPTH2, STORE_X, STORE_Y, RAIL_X,
   slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
-  BEAMS, STORE_BEAMS, BEAM_Z, ceilAt } from './geometry.js';
+  BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt } from './geometry.js';
 import { EYE, SPOTS, tryMove } from './walk-zones.js';
 import { planF1, planF2, sectionA, sectionB } from './plans.js';
 
@@ -236,8 +236,17 @@ function buildScene(){
     wm.add(new THREE.LineSegments(new THREE.EdgesGeometry(wg), edgeStatic));
     g1.add(wm); measurables.push(wm);
   }
-  for (let j = 1; j <= STR_N; j++) box(0, SW, WIND_Y+(j-1)*D1S, WIND_Y+j*D1S, 0, (WIND_N+j)*R, mat.carpet, g1, { measure:true });
-  box(0, SW, LOW_L, back1(SW)-1, 0, LAND_Z, mat.carpet, g1, { measure:true });
+  // прямой марш и площадка — полые: ступени сверху, скошенный низ толщиной STAIR_T, под ними пусто
+  {
+    const yb = back1(0) - 1, pts = [[WIND_Y, WIND_N*R - STAIR_T], [WIND_Y, WIND_N*R]];
+    for (let j = 1; j <= STR_N; j++) pts.push([WIND_Y+(j-1)*D1S, (WIND_N+j)*R], [WIND_Y+j*D1S, (WIND_N+j)*R]);
+    pts.push([yb, LAND_Z], [yb, LAND_Z - STAIR_T], [LOW_L, LAND_Z - STAIR_T]);
+    const sg = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u,v]) => new THREE.Vector2(u*S, v*S))), { depth:SW*S, bevelEnabled:false });
+    sg.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,-1), new THREE.Vector3(0,1,0), new THREE.Vector3(1,0,0)));
+    const sm = new THREE.Mesh(sg, mat.carpet);
+    sm.add(new THREE.LineSegments(new THREE.EdgesGeometry(sg, 25), edgeStatic));
+    g1.add(sm); measurables.push(sm);
+  }
   for (let k = 1; k <= UP_N; k++) box(SW+(k-1)*D2, SW+k*D2, FLIGHT_Y, yBack-1, (LOW_N+k)*R-5, (LOW_N+k)*R, mat.carpet, g1, { measure:true });
   // косоуры верхнего марша: низ идёт от U_LOW (слева) до U_HIGH (справа) — как замерено
   beam([SW, FLIGHT_Y+3, U_LOW+13], [W1, FLIGHT_Y+3, U_HIGH+13], 6, 26, mat.red, g1);
@@ -249,7 +258,8 @@ function buildScene(){
   person(cx1 + 9, 110, 0, g1);
   label('Зал 1 этажа', [cx1, 170, 40], g1);
   label('Тамбур, вход', [VEST_CX, -VEST_D+16, 250], g1, 'soft');
-  label('Лестница', [SW/2, 150, 150], g1, 'soft');
+  label('Лестница', [SW/2, 150, 190], g1, 'soft');
+  label(`Под лестницей открыто · h ${Math.round(soffitAt(Y_CUT))}–${Math.round(LAND_Z - STAIR_T)}`, [SW/2, (Y_CUT + back1(0))/2, 60], g1, 'soft');
   label(`Бар · под маршем ${U_LOW}–${U_HIGH}`, [cx1, (FLIGHT_Y+yBack)/2, 120], g1, 'soft');
 
   /* ---- 2 этаж ---- */

@@ -4,7 +4,11 @@
    Шаг принимается, если новая точка попала в зону с перепадом пола не больше STEP_MAX. */
 import { SW, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, WIND_Y, WIND_N, R, LAND_Z, LOW_L,
   FLIGHT_Y, RAIL_X, STORE_X, STORE_Y, STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, LEN2, DEPTH2,
-  back1, back2, straightH } from './geometry.js';
+  back1, back2, straightH, Y_CUT, soffitAt } from './geometry.js';
+
+// под лестницей можно пройти там, где снесена стенка кладовки и низ марша выше головы (~185 см)
+let Y_HEAD = Y_CUT;
+while (Y_HEAD < LOW_L && soffitAt(Y_HEAD) < 185) Y_HEAD += 1;
 
 export const EYE = 160, STEP_MAX = 50;
 export const windH = (x, y) => { const a = Math.atan2(y - WIND_Y, x - SW) * 180 / Math.PI + 360; return Math.min(1, Math.max(0, (270 - a) / 90)) * WIND_N * R; };
@@ -14,6 +18,7 @@ export const upH = x => LAND_Z + Math.min(1, Math.max(0, (x - SW) / (W1 - SW))) 
 export const ZONES = [
   { name:'тамбур',            x0:VEST_X0+22, x1:VEST_X1-22, y0:-VEST_D+22, y1:30, h:() => 0 },
   { name:'зал 1 этажа',       x0:SW+25, x1:W1-22, y0:20, y1:back1(W1)-20, h:() => 0 },
+  { name:'под лестницей',     x0:18, x1:SW+42, y0:Math.max(Y_CUT+18, Y_HEAD), y1:back1(0)-20, h:() => 0 },
   { name:'забежные ступени',  x0:18, x1:SW+42, y0:18, y1:WIND_Y-18, h:(x,y) => x >= SW ? 0 : windH(x,y) },
   { name:'нижний марш',       x0:20, x1:SW-20, y0:70, y1:LOW_L, h:(x,y) => lowH(x,y) },
   { name:'площадка',          x0:20, x1:SW-20, y0:LOW_L-22, y1:back1(0)-22, h:() => LAND_Z },

@@ -3,7 +3,8 @@
 import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back1, SW, R, LOW_N, LOW_L, UP_N, D2,
   LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, windRay, W2, LEN2, DEPTH2, DEPTH2_FAR, STORE_X, RAIL_X, STORE_Y,
   STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, back2, slabPoly, P, winXabs, buildSpec, AREA2, AREA_STORE, FREE1, VOID,
-  PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z } from './geometry.js';
+  PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z, CLOSET_X, CLOSET_T, Y_CUT, STAIR_T, soffitAt,
+  partTop } from './geometry.js';
 
 export const SEC_A_Y = Math.round(DEPTH2 * 0.44);                     // разрез А–А: вдоль фасада
 export const secBX = () => Math.round(winXabs() + Math.min(36, P.winD / 2 - 5));   // разрез Б–Б: через круглое окно
@@ -78,7 +79,7 @@ function stairS(withLabels, fs, id){
   s += `<circle class="ah" cx="${r1(SW+26)}" cy="${r1(-rr)}" r="${fs*.28}"/>`;
   s += plineS([[SW+26,rr], ...arc, [rr,yWalk], [W1-12,yWalk]], 'walk', `marker-end="url(#ah-${id})"`);
   s += lineS(SW, WIND_Y, SW, LOW_L, 'thin') + lineS(SW+2, WIND_Y, SW+2, LOW_L, 'rail') + lineS(SW, FLIGHT_Y, W1, FLIGHT_Y, 'rail');
-  if (withLabels) s += textS(SW/2, LOW_L*0.525, `лестница, ${SW}`, 'lbl', fs*.95, { rot:-90 });
+  if (withLabels) s += textS(SW/2, (Y_CUT + LOW_L)/2, `лестница, ${SW}`, 'lbl', fs*.95, { rot:-90 });
   return s;
 }
 function svgDoc(id, minX, maxX, minY, maxY, fs, body, title){
@@ -100,6 +101,14 @@ export function planF1(){
   b += textS(W1+168, L1*0.66, 'соседнее помещение', 'sub', fs*.95) + textS(W1+168, L1*0.66-18, 'над ним зал 2 этажа →', 'sub', fs*.95);
   sp.s1.forEach(w => { b += wallPolys(w); });
   b += wallPolys(sp.part);
+  // снесённая часть стенки кладовки и открытое место под лестницей
+  if (Y_CUT < LOW_L) {
+    b += rectS(CLOSET_X, Y_CUT, CLOSET_X + CLOSET_T, LOW_L, 'dash');
+    b += textS(CLOSET_X + CLOSET_T + 9, (Y_CUT + LOW_L)/2, 'демонтаж', 'sub', fs*.8, { rot:-90 });
+  }
+  b += dimS(CLOSET_X + CLOSET_T, Y_CUT, CLOSET_X + CLOSET_T, back1(CLOSET_X), -36, `проход ${cm(back1(CLOSET_X) - Y_CUT)}`, fs*.85);
+  b += textS(CLOSET_X/2, (WIND_Y + Y_CUT)/2 + 2, 'кладовка', 'sub', fs*.8, { rot:-90 });
+  b += dimS(0, WIND_Y + 14, CLOSET_X, WIND_Y + 14, 0, cm(CLOSET_X), fs) + dimS(CLOSET_X, WIND_Y + 14, CLOSET_X + CLOSET_T, WIND_Y + 14, -14, cm(CLOSET_T), fs*.8);
   b += textS(cx, FLIGHT_Y*0.635, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, FLIGHT_Y*0.635-20, `${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
   b += textS(cx, FLIGHT_Y+27, `бар · верхний марш, под ним ${U_LOW}–${U_HIGH}`, 'sub', fs*.85);
   b += dimS(0, L1, D.floor1.backWall, R1, 48, String(D.floor1.backWall).replace('.', ','), fs);
@@ -169,7 +178,8 @@ export function sectionA(){
   b += lineS(0, H1+W2, LEN2, H1+W2, 'muted');
   b += rectS(STORE_DOOR_X0, H1, STORE_DOOR_X1, H1+D.store.doorHeight, 'thin');
   const kCut = WIND_N + Math.ceil((SEC_A_Y - WIND_Y) / D1S);
-  b += rectS(0, 0, SW, kCut*R, 'st') + lineS(SW, 0, SW, kCut*R + 12, 'thin');
+  b += rectS(0, Math.max(0, soffitAt(SEC_A_Y)), SW, kCut*R, 'st');   // марш полый: в разрезе только его толщина
+  if (SEC_A_Y <= Y_CUT) b += rectS(CLOSET_X, 0, CLOSET_X + CLOSET_T, partTop(SEC_A_Y), 'w');   // стенка кладовки
   b += rectS(-T, -12, 0, zc+8, 'w') + rectS(W1, -12, W1+T, H1-SLAB, 'w') + rectS(0, -12, W1, 0, 'w');
   b += rectS(RAIL_X, H1-SLAB, LEN2+T, H1, 'w') + rectS(LEN2, H1, LEN2+T, zc+8, 'w') + rectS(-T, zc, LEN2+T, zc+8, 'w');
   b += rectS(STORE_X, H1, STORE_X+STORE_T, zc, 'w');

@@ -31,6 +31,12 @@ export const LAND_Z = LOW_N * R;
 export const WIND_N = D.stair.winders, WIND_Y = SW;
 export const STR_N = LOW_N - WIND_N, D1S = (LOW_L - WIND_Y) / STR_N;
 export const FLIGHT_Y = L1 - SW;   // внутренний край верхнего марша (вдоль задней стены)
+/* кладовка под нижним маршем: стенка X = CLOSET_X … CLOSET_X+CLOSET_T, остаётся от WIND_Y до Y_CUT */
+export const CLOSET_X = D.stair.closetInner ?? SW, CLOSET_T = D.stair.closetWall ?? 3;
+export const CLOSET_OPEN = D.stair.closetOpening ?? (L1 - LOW_L);   // проход от задней стены до конца стенки
+export const Y_CUT = Math.max(WIND_Y, Math.min(LOW_L, back1(CLOSET_X) - CLOSET_OPEN));
+export const STAIR_T = D.stair.thickness ?? 20;
+export const soffitAt = y => y <= WIND_Y ? WIND_N*R - STAIR_T : straightH(Math.min(y, LOW_L)) - STAIR_T;   // низ нижнего марша
 export const U_LOW = D.floor1.underFlightLow, U_HIGH = D.floor1.underFlightHigh;
 export const underFlight = x => U_LOW + (U_HIGH - U_LOW) * Math.min(1, Math.max(0, (x - SW) / (W1 - SW)));   // низ верхнего марша
 export const straightH = y => WIND_N*R + Math.min(1, Math.max(0, (y - WIND_Y) / (LOW_L - WIND_Y))) * (LAND_Z - WIND_N*R);
@@ -118,8 +124,8 @@ export function buildSpec(){
       prof: rectProfile(LEN2-STORE_X, 0, 0, ceilAt(STORE_Y)),
       openings:[{ kind:'door', u0:D.store.doorFrom, u1:D.store.doorFrom + D.store.doorWidth, v1:D.store.doorHeight }] },
   ];
-  const PL = LOW_L - WIND_Y;
-  const part = { a:[SW,WIND_Y], b:[SW,LOW_L], extA:0, extB:0, L:PL, z0:0, t:3, prof:[[0,0],[PL,0],[PL,partTop(LOW_L)],[0,partTop(WIND_Y)]], openings:[] };
+  const PL = Y_CUT - WIND_Y;   // оставшаяся часть стенки кладовки
+  const part = { a:[CLOSET_X,WIND_Y], b:[CLOSET_X,Y_CUT], extA:0, extB:0, L:PL, z0:0, t:CLOSET_T, prof:[[0,0],[PL,0],[PL,partTop(Y_CUT)],[0,partTop(WIND_Y)]], openings:[] };
   return { s1, s2, inner, part, wx };
 }
 

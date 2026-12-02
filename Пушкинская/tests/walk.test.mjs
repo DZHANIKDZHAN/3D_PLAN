@@ -39,6 +39,9 @@ step('в склад', doorX, Math.round(G.STORE_Y / 2), r => r.y === Math.round(
 Object.assign(fp, { x: Math.round((G.SW + G.W1) / 2), y: hall1Y, foot: 0 });
 step('1 этаж: к стенке лестницы (стоп)', 0, hall1Y, r => near(r.x, G.SW + 25, 6) && r.floor === 0);
 step('1 этаж: под верхний марш', Math.round((G.SW + G.W1) / 2), Math.round(G.back1(G.W1) - 22), r => r.floor === 0);
+step('1 этаж: под нижний марш, где снесли стенку', 40, Math.round(G.back1(0) - 30), r => r.x === 40 && r.floor === 0);
+Object.assign(fp, { x: Math.round((G.SW + G.W1) / 2), y: Math.round((G.WIND_Y + G.Y_CUT) / 2), foot: 0 });
+step('1 этаж: стенка кладовки осталась (стоп)', 0, Math.round((G.WIND_Y + G.Y_CUT) / 2), r => r.x > G.CLOSET_X + G.CLOSET_T && r.floor === 0);
 
 if (failed) { console.log(`\nНе прошло проверок: ${failed}`); process.exit(1); }
 console.log('\nВсе маршруты проходятся.');
