@@ -13,15 +13,27 @@ export const barLine = {
   material: 'металлокаркас, нержавеющая сталь',
   items: [
     { id: 'О1', name: 'Мойка', model: 'Gratar Patio S850M', length: 54, depth: 85.5, h: 86.4, sink: true,
-      note: 'стоит боком: длинная сторона 85,5 перпендикулярно стене; чаша 34×29, глубина 15',
-      source: 'Ozon' },
+      note: 'стоит боком: длинная сторона 85,5 поперёк стены, чаша со стороны бариста',
+      tech: 'столешница нержавейка с бортиком сзади, каркас окрашен; мойка 38×38 (по дну 34×29, глубина 15); '
+          + 'две полки, дверей нет. Не подтверждено: отверстие под смеситель, выпуск и сифон в комплекте',
+      price: 15480, source: 'Ozon; цена — gratar.ru',
+      link: 'https://gratar.ru/catalogue/patio/stol-s-moikoi-gratar-patio-S850M' },
     { id: 'О2', name: 'Холодильный стол', model: 'Hicold GNE 11/TN O', length: 100, depth: 70, h: 85,
-      doors: 2, power: 0.15, voltage: 220, price: 93448, source: 'whitegoods.ru' },
+      doors: 2, power: 0.15, voltage: 220, price: 93448, source: 'whitegoods.ru',
+      note: 'без борта сзади',
+      tech: 'O — столешница без борта; 245 л, −2…+10 °C, 2 полки GN 1/1, оттайка автоматическая; '
+          + 'агрегат внизу, сзади открыт — зазор от стены уточнить по паспорту; ножки регулируются',
+      link: 'https://hicold.ru/katalog/069654_holodilnoe-oborudovanie/000072_stoli-holodilnie-i-morozilnie/283700_stol-ohlajdaemiy-hicold-gne-11-tn.html' },
     { id: 'О3', name: 'Тумба для отходов', model: 'нержавейка, 2 ящика', length: 40, depth: 60, h: 86,
       note: 'сверху выдвижной нок-бокс с перекладиной для кофейного жмыха, снизу выдвижной ящик для отходов' },
-    { id: 'О4', name: 'Льдогенератор', model: 'Brema, кубиковый лёд', length: 49.7, depth: 59.2, h: 68.7,
+    { id: 'О4', name: 'Льдогенератор', model: 'Brema CB 416A HC', length: 49.7, depth: 59.2, h: 68.7,
       power: 0.455, voltage: 220, water: true, drain: true,
-      note: '42 кг/сутки, бункер 16 кг, воздушное охлаждение', price: 131884, source: 'whitegoods.ru' },
+      note: '42 кг/сутки, бункер 16 кг',
+      tech: 'вариант NEW B-QUBE (кубик 23 г); воздушное охлаждение, R290, корпус AISI 304; вода 3/4″, 1–6 бар; '
+          + 'слив Ø 24 самотёком, насоса нет (есть версия DP с помпой); под столешницу, бока для вентиляции '
+          + 'не закрывать. Не подтверждено: зазоры и входят ли опоры 110–150 в высоту 68,7',
+      price: 131884, source: 'whitegoods.ru',
+      link: 'https://www.whitegoods.ru/goods/ldogenerator-kubikovyy-led-b-qube-23-g-brema-cb-416a-hc-new-b-qube/' },
     { id: 'О5', name: 'Холодильный стол', model: 'Hicold GNE 11/TN O', length: 100, depth: 70, h: 85,
       doors: 2, power: 0.15, voltage: 220, price: 93448, source: 'whitegoods.ru',
       note: 'та же модель, что О2 — уточнить' },
