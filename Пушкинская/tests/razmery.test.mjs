@@ -1,0 +1,53 @@
+// Проверка размеров: node tests/razmery.test.mjs (из папки помещения или из корня репозитория).
+// Печатает всё, что рассчитано из data/razmery.js, и ищет противоречия. Код выхода 1 — есть ошибки.
+// Заодно строит все чертежи, чтобы убедиться, что они собираются без ошибок.
+import * as G from '../js/geometry.js';
+import { planF1, planF2, sectionA, sectionB } from '../js/plans.js';
+
+const { D } = G;
+let errors = 0, warns = 0;
+const ok = (cond, msg) => { if (!cond) { errors++; console.log('ОШИБКА  ' + msg); } };
+const warn = (cond, msg) => { if (!cond) { warns++; console.log('внимание ' + msg); } };
+
+console.log('Рассчитано из data/razmery.js:');
+const rows = [
+  ['1 этаж: площадь с тамбуром, м²', G.m2(G.AREA1)],
+  ['1 этаж: пол без лестницы', `${G.cm(G.FREE1.w)} × ${G.cm(G.FREE1.d)} = ${G.m2(G.FREE1.w*G.FREE1.d/1e4)} м²`],
+  ['Тамбур', `${G.cm(G.VEST_X1 - G.VEST_X0)} × ${G.VEST_D}`],
+  ['Лестница: подъём, см', G.R.toFixed(1)],
+  ['Лестница: проступь прямого марша, см', G.D1S.toFixed(1)],
+  ['Лестница: проступь верхнего марша, см', G.D2.toFixed(1)],
+  ['2 этаж: длина зала', G.cm(G.LEN2)],
+  ['2 этаж: перила второго света от левой стены (X)', G.cm(G.RAIL_X)],
+  ['2 этаж: стенка склада от левой стены (X)', G.cm(G.STORE_X)],
+  ['2 этаж: площадь всего, м²', G.m2(G.AREA2)],
+  ['2 этаж: зал без склада, м²', G.m2(G.AREA2 - G.AREA_STORE)],
+  ['Второй свет', `${G.cm(G.VOID.w)} × ${G.cm(G.VOID.d)}`],
+  ['Проход у склада', `${G.PASSAGE.w} × ${G.PASSAGE.d}`],
+];
+for (const [k, v] of rows) console.log(`  ${k.padEnd(48)} ${v}`);
+console.log('');
+
+ok(G.VEST_X1 - G.VEST_X0 > 60, 'тамбур уже 60 см: проверьте «от левой стены до тамбура» и «от тамбура до правой стены»');
+ok(D.vestibule.doorWidth <= G.VEST_X1 - G.VEST_X0, 'дверь шире тамбура');
+ok(G.LOW_L < G.L1, 'стенка лестницы длиннее левой стены');
+ok(G.RAIL_X > G.SW + 30, 'перила второго света почти у лестницы: проверьте «от перил до склада» и длину зала');
+ok(G.RAIL_X < G.W1, 'перила второго света дальше правой стены 1 этажа: второй свет шире самого 1 этажа');
+ok(G.STORE_Y < G.DEPTH2 - 60, 'склад занимает почти всю ширину зала');
+ok(D.store.doorFrom + D.store.doorWidth <= D.store.alongFacade, 'дверь склада выходит за склад');
+ok(G.STR_N >= 2, 'слишком мало ступеней прямого марша');
+warn(G.R >= 15 && G.R <= 19, `подъём ступени ${G.R.toFixed(1)} см — обычно 15–19`);
+warn(G.D1S >= 25, `проступь прямого марша ${G.D1S.toFixed(1)} см — обычно не меньше 25`);
+warn(G.D2 >= 25, `проступь верхнего марша ${G.D2.toFixed(1)} см — обычно не меньше 25`);
+warn(Math.abs(G.L1 - G.R1) <= 5, `левая и правая стены 1 этажа отличаются на ${Math.abs(G.L1 - G.R1)} см`);
+warn(Math.abs(G.DEPTH2 - G.DEPTH2_FAR) <= 5, `торцы 2 этажа отличаются на ${Math.abs(G.DEPTH2 - G.DEPTH2_FAR)} см`);
+warn(Math.abs(G.AREA1 - 17.2) / 17.2 < 0.1, `площадь 1 этажа ${G.m2(G.AREA1)} м² против 17,2 по объявлению`);
+warn(Math.abs(G.AREA2 - 41.2) / 41.2 < 0.1, `площадь 2 этажа ${G.m2(G.AREA2)} м² против 41,2 по объявлению`);
+
+for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB]]) {
+  try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
+  catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
+}
+
+console.log(errors ? `\nОшибок: ${errors}, замечаний: ${warns}` : `\nРазмеры согласованы${warns ? `, замечаний: ${warns}` : ''}. Чертежи строятся.`);
+if (errors) process.exit(1);
