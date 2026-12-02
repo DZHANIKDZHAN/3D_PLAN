@@ -3,7 +3,7 @@
 import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back1, SW, R, LOW_N, LOW_L, UP_N, D2,
   LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, windRay, W2, LEN2, DEPTH2, DEPTH2_FAR, STORE_X, RAIL_X, STORE_Y,
   STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, back2, slabPoly, P, winXabs, buildSpec, AREA2, AREA_STORE, FREE1, VOID,
-  PASSAGE, m2, cm } from './geometry.js';
+  PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z } from './geometry.js';
 
 export const SEC_A_Y = Math.round(DEPTH2 * 0.44);                     // разрез А–А: вдоль фасада
 export const secBX = () => Math.round(winXabs() + Math.min(36, P.winD / 2 - 5));   // разрез Б–Б: через круглое окно
@@ -101,7 +101,8 @@ export function planF1(){
   sp.s1.forEach(w => { b += wallPolys(w); });
   b += wallPolys(sp.part);
   b += textS(cx, FLIGHT_Y*0.635, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, FLIGHT_Y*0.635-20, `${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
-  b += textS(cx, FLIGHT_Y+27, `верхний марш, под ним ${D.floor1.underFlight}–${H1-SLAB}`, 'sub', fs*.85);
+  b += textS(cx, FLIGHT_Y+27, `бар · верхний марш, под ним ${U_LOW}–${U_HIGH}`, 'sub', fs*.85);
+  b += dimS(0, L1, D.floor1.backWall, R1, 48, String(D.floor1.backWall).replace('.', ','), fs);
   b += textS(VEST_CX, -VEST_D/2, 'тамбур', 'sub', fs*.9);
   b += textS(VEST_CX, -VEST_D-46, 'вход ↑', 'lbl', fs);
   const yc = -(VEST_D + 80);
@@ -111,7 +112,7 @@ export function planF1(){
   b += dimS(VEST_X1,-VEST_D,VEST_X1,0,-40,cm(VEST_D),fs);
   b += dimS(0,back1(0)-17,SW,back1(SW)-17,0,cm(SW),fs) + dimS(SW,FLIGHT_Y-59,W1,FLIGHT_Y-59,0,cm(W1-SW),fs);
   b += dimS(SW,0,SW,LOW_L,-25,cm(LOW_L),fs) + dimS(W1-14,0,W1-14,FLIGHT_Y,0,cm(FLIGHT_Y),fs);
-  b += textS(-170, yc-79, `Высота до пола 2 этажа ${H1}. Под верхним маршем — от ${D.floor1.underFlight}.`, 'sub', fs*.95, { anchor:'start' });
+  b += textS(-170, yc-79, `Высота до пола 2 этажа ${H1}. Под верхним маршем — от ${U_LOW} слева до ${U_HIGH} справа.`, 'sub', fs*.95, { anchor:'start' });
   b += scaleBar(W1+36, yc-114, 2, fs);
   return svgDoc('p1', -180, VBX1, yc-129, L1+60, fs, b, 'План 1 этажа с размерами');
 }
@@ -130,6 +131,8 @@ export function planF2(){
   const dw = STORE_DOOR_X1 - STORE_DOOR_X0;
   b += lineS(STORE_DOOR_X0, STORE_Y, STORE_DOOR_X0, STORE_Y+dw, 'thin') + `<path class="thin" d="M${STORE_DOOR_X1} ${-STORE_Y} A${dw} ${dw} 0 0 0 ${STORE_DOOR_X0} ${-(STORE_Y+dw)}"/>`;
   b += rectS(wx+D.radiator.fromWindowCenter, 3, wx+D.radiator.fromWindowCenter+D.radiator.width, 11, 'ink');
+  for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(bm.x0, 0, bm.x1, bm.y1, 'dash');
+  if (BEAMS.length) b += textS((BEAMS[0].x0 + BEAMS[0].x1)/2 + 14, DEPTH2*0.25, `балка, низ ${BEAM_Z}`, 'sub', fs*.65, { rot:-90 });
   b += lineS(-60, SEC_A_Y, LEN2+60, SEC_A_Y, 'sec') + lineS(bx, -40, bx, DEPTH2+63, 'sec');
   b += textS(-150, SEC_A_Y, 'А', 'secT', fs*1.1) + textS(LEN2+145, SEC_A_Y, 'А', 'secT', fs*1.1) + textS(bx, DEPTH2+95, 'Б', 'secT', fs*1.1);
   b += textS(SW/2, 150, 'лестница', 'lbl', fs*.8, { rot:-90 });
@@ -143,9 +146,9 @@ export function planF2(){
   b += dimS(0,0,LEN2,0,-150,cm(LEN2),fs);
   b += dimS(0,DEPTH2,SW,back2(SW),90,cm(SW),fs) + dimS(SW,back2(SW),W1,back2(W1),90,cm(W1-SW),fs) + dimS(W1,back2(W1),LEN2,back2(LEN2),90,cm(LEN2-W1),fs);
   b += dimS(0,0,0,DEPTH2,90,cm(DEPTH2),fs) + dimS(LEN2,0,LEN2,DEPTH2_FAR,-90,cm(DEPTH2_FAR),fs);
-  b += dimS(RAIL_X,0,wx,0,Math.max(s,40)+70,`${P.winX}`,fs,true);
+  b += dimS(RAIL_X,0,wx-P.winD/2,0,Math.max(s,40)+70,`${Math.round(P.winX-P.winD/2)}`,fs);
   if (s > 0) b += dimS(STORE_X-35,0,STORE_X-35,s,0,`${s}`,fs,true);
-  b += textS(-180, -200, `Высоты: стены ${W2}, плоский потолок ≈ ${P.ceil} (уточнить), склад ${D.store.heightHigh} / ${D.store.heightLow}.`, 'sub', fs*.85, { anchor:'start' });
+  b += textS(-180, -200, `Высоты: потолок у стен ${W2}, в углублении ${P.ceil}, низ балок ${BEAM_Z}; склад ${D.store.heightHigh} / ${D.store.heightLow}.`, 'sub', fs*.85, { anchor:'start' });
   b += scaleBar(LEN2-120, -210, 2, fs);
   return svgDoc('p2', -190, LEN2+190, -235, DEPTH2+143, fs, b, 'План 2 этажа с размерами');
 }
@@ -160,7 +163,8 @@ export function sectionA(){
   b += rectS(0, LAND_Z, SW, zc, 'vd');
   const steps = [[SW, LAND_Z]];
   for (let k = 1; k <= UP_N; k++) { const x0 = SW+(k-1)*D2, z = (LOW_N+k)*R; steps.push([x0, z], [x0+D2, z]); }
-  b += plineS(steps, 'tr') + lineS(SW, LAND_Z-25, W1, H1-25, 'tr') + lineS(0, LAND_Z, SW, LAND_Z, 'tr');
+  b += plineS(steps, 'tr') + lineS(SW, U_LOW, W1, U_HIGH, 'tr') + lineS(0, LAND_Z, SW, LAND_Z, 'tr');
+  for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(bm.x0, H1+BEAM_Z, bm.x1, zc, 'w');
   b += lineS(SW, LAND_Z+90, W1, H1+90, 'rail');
   b += lineS(0, H1+W2, LEN2, H1+W2, 'muted');
   b += rectS(STORE_DOOR_X0, H1, STORE_DOOR_X1, H1+D.store.doorHeight, 'thin');
@@ -175,7 +179,8 @@ export function sectionA(){
   b += textS(hx+36, H1+150, 'Зал 2 этажа', 'lbl', fs) + textS((STORE_X+LEN2)/2, H1+150, 'Склад', 'lbl', fs);
   b += dimS(0,0,0,H1,90,cm(H1),fs) + dimS(0,H1,0,zc,90,`${c}`,fs,true) + dimS(0,0,0,zc,160,`${zc}`,fs,true);
   b += dimS(LEN2,H1,LEN2,H1+W2,-90,cm(W2),fs);
-  b += dimS(SW+26,0,SW+26,D.floor1.underFlight,0,cm(D.floor1.underFlight),fs);
+  b += dimS(SW+26,0,SW+26,U_LOW,0,cm(U_LOW),fs) + dimS(W1-26,0,W1-26,U_HIGH,0,cm(U_HIGH),fs);
+  if (BEAMS.length) b += dimS(BEAMS[0].x1+40,H1,BEAMS[0].x1+40,H1+BEAM_Z,0,cm(BEAM_Z),fs);
   b += dimS(0,0,SW,0,-70,cm(SW),fs) + dimS(SW,0,RAIL_X,0,-70,cm(RAIL_X-SW),fs) + dimS(RAIL_X,0,W1,0,-70,cm(W1-RAIL_X),fs) + dimS(W1,0,STORE_X,0,-70,cm(STORE_X-W1),fs) + dimS(STORE_X,0,LEN2,0,-70,cm(LEN2-STORE_X),fs);
   b += dimS(0,0,LEN2,0,-130,cm(LEN2),fs);
   b += textS(LEN2+125, 0, '±0', 'sub', fs*.85, { anchor:'start' }) + textS(LEN2+125, H1, `+${H1}`, 'sub', fs*.85, { anchor:'start' }) + textS(LEN2+125, zc, `+${zc}`, 'dt q', fs*.85, { anchor:'start' });

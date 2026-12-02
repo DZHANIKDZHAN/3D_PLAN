@@ -16,7 +16,8 @@ export const VEST_D = D.vestibule.depth;
 export const VEST_CX = (VEST_X0 + VEST_X1) / 2;
 export const DOOR_U0 = (VEST_X1 - VEST_X0 - D.vestibule.doorWidth) / 2;   // от левого края тамбура
 export const DOOR_U1 = DOOR_U0 + D.vestibule.doorWidth;
-export const F1 = [[0,0],[VEST_X0,0],[VEST_X0,-VEST_D],[VEST_X1,-VEST_D],[VEST_X1,0],[W1,0],[W1,R1],[0,L1]];
+export const BACK_W = D.floor1.backWall ?? W1;   // задняя стена (под верхним маршем)
+export const F1 = [[0,0],[VEST_X0,0],[VEST_X0,-VEST_D],[VEST_X1,-VEST_D],[VEST_X1,0],[W1,0],[BACK_W,R1],[0,L1]];
 export const F1_DOOR_WALL = 2, F1_PARTY_WALL = 5;   // номера стен контура: фасад тамбура, стена к соседям
 export const back1 = x => L1 + (R1 - L1) * x / W1;   // задняя стена 1 этажа: Y при данном X
 
@@ -30,6 +31,8 @@ export const LAND_Z = LOW_N * R;
 export const WIND_N = D.stair.winders, WIND_Y = SW;
 export const STR_N = LOW_N - WIND_N, D1S = (LOW_L - WIND_Y) / STR_N;
 export const FLIGHT_Y = L1 - SW;   // внутренний край верхнего марша (вдоль задней стены)
+export const U_LOW = D.floor1.underFlightLow, U_HIGH = D.floor1.underFlightHigh;
+export const underFlight = x => U_LOW + (U_HIGH - U_LOW) * Math.min(1, Math.max(0, (x - SW) / (W1 - SW)));   // низ верхнего марша
 export const straightH = y => WIND_N*R + Math.min(1, Math.max(0, (y - WIND_Y) / (LOW_L - WIND_Y))) * (LAND_Z - WIND_N*R);
 export const partTop = y => straightH(y) + R + 12;
 export function windRay(a){
@@ -54,6 +57,9 @@ export const RAIL_X = STORE_X - D.floor2.railToStore;                    // пе
 export const STORE_Y = D.store.depth, STORE_T = D.store.wall;
 export const STORE_DOOR_X0 = STORE_X + D.store.doorFrom, STORE_DOOR_X1 = STORE_DOOR_X0 + D.store.doorWidth;
 export const F2 = [[0,0],[LEN2,0],[LEN2,DEPTH2_FAR],[0,DEPTH2]];
+export const BEAM_Z = D.floor2.beamBottom;   // низ балок от пола 2 этажа
+export const BEAMS = (D.floor2.beams || []).map(b => ({ x0: RAIL_X + b.x - b.w/2, x1: RAIL_X + b.x + b.w/2, y1: DEPTH2 }));
+export const STORE_BEAMS = (D.floor2.storeBeams || []).map(b => ({ x0: STORE_X + b.x - b.w/2, x1: STORE_X + b.x + b.w/2, y1: D.store.depth - D.store.wall }));
 export const back2 = x => DEPTH2 + (DEPTH2_FAR - DEPTH2) * x / LEN2;
 export const slabPoly = () => [[RAIL_X,0],[LEN2,0],[LEN2,back2(LEN2)],[W1,back2(W1)],[W1,FLIGHT_Y],[RAIL_X,FLIGHT_Y]];
 

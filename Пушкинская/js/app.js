@@ -7,7 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOOR_U1, F1, back1, SW, R, RISERS, LOW_N, LOW_L,
   UP_N, D2, LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, partTop, windPoly, W2, LEN2, DEPTH2, STORE_X, STORE_Y, RAIL_X,
-  slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm } from './geometry.js';
+  slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
+  BEAMS, STORE_BEAMS, BEAM_Z, ceilAt } from './geometry.js';
 import { EYE, SPOTS, tryMove } from './walk-zones.js';
 import { planF1, planF2, sectionA, sectionB } from './plans.js';
 
@@ -21,7 +22,8 @@ function renderFacts(){
     ['Тамбур входа', `${cm(VEST_X1 - VEST_X0)} × ${VEST_D}`],
     ['Пол без лестницы', `${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`],
     ['До пола 2 этажа', `${H1}`],
-    ['Под верхним маршем', `от ${D.floor1.underFlight}`],
+    ['Задняя стена (бар)', `${D.floor1.backWall}`],
+    ['Под верхним маршем', `${U_LOW} – ${U_HIGH}`],
     null,
     ['Зал 2 этажа вдоль фасада', `${cm(LEN2 - RAIL_X)} × ${DEPTH2}`],
     ['Вдоль задней стены', `${D.floor2.backFromStair}`],
@@ -29,7 +31,9 @@ function renderFacts(){
     ['Склад', `${D.store.alongFacade} × ${STORE_Y}`],
     ['Высота склада', `${D.store.heightHigh} / ${D.store.heightLow}`],
     ['Второй свет', `${cm(VOID.w)} × ${cm(VOID.d)}`],
-    ['Стены 2 этажа до скатов', `${W2}`],
+    ['Потолок 2 этажа: низ / углубление', `${W2} / ${P.ceil}`],
+    ['Низ балок 2 этажа', `${BEAM_Z}`],
+    ['Круглое окно ⌀ / от перил до края', `${P.winD} / ${Math.round(P.winX - P.winD/2)}`],
     null,
     ['Ширина марша', `${SW}`],
     ['Ступени (расчёт)', `${RISERS} × ${R.toFixed(1).replace('.', ',')}`],
@@ -235,9 +239,10 @@ function buildScene(){
   for (let j = 1; j <= STR_N; j++) box(0, SW, WIND_Y+(j-1)*D1S, WIND_Y+j*D1S, 0, (WIND_N+j)*R, mat.carpet, g1, { measure:true });
   box(0, SW, LOW_L, back1(SW)-1, 0, LAND_Z, mat.carpet, g1, { measure:true });
   for (let k = 1; k <= UP_N; k++) box(SW+(k-1)*D2, SW+k*D2, FLIGHT_Y, yBack-1, (LOW_N+k)*R-5, (LOW_N+k)*R, mat.carpet, g1, { measure:true });
-  beam([SW, FLIGHT_Y+3, LAND_Z-18], [W1, FLIGHT_Y+3, H1-18], 6, 26, mat.red, g1);
-  beam([SW, yBack-3, LAND_Z-18], [W1, yBack-3, H1-18], 6, 26, mat.red, g1);
-  beam([SW, FLIGHT_Y+3, LAND_Z-33], [W1, FLIGHT_Y+3, H1-33], 3, 2, mat.led, g1);
+  // косоуры верхнего марша: низ идёт от U_LOW (слева) до U_HIGH (справа) — как замерено
+  beam([SW, FLIGHT_Y+3, U_LOW+13], [W1, FLIGHT_Y+3, U_HIGH+13], 6, 26, mat.red, g1);
+  beam([SW, yBack-3, U_LOW+13], [W1, yBack-3, U_HIGH+13], 6, 26, mat.red, g1);
+  beam([SW, FLIGHT_Y+3, U_LOW+1], [W1, FLIGHT_Y+3, U_HIGH+1], 3, 2, mat.led, g1);
   wall(sp.part, g1, false);
   railing([SW+2, WIND_Y, partTop(WIND_Y)], [SW+2, LOW_L, partTop(LOW_L)], g1);
   railing([SW, FLIGHT_Y, LAND_Z], [W1, FLIGHT_Y, H1], g1);
@@ -245,7 +250,7 @@ function buildScene(){
   label('Зал 1 этажа', [cx1, 170, 40], g1);
   label('Тамбур, вход', [VEST_CX, -VEST_D+16, 250], g1, 'soft');
   label('Лестница', [SW/2, 150, 150], g1, 'soft');
-  label(`Под маршем от ${D.floor1.underFlight}`, [cx1, (FLIGHT_Y+yBack)/2, 120], g1, 'soft');
+  label(`Бар · под маршем ${U_LOW}–${U_HIGH}`, [cx1, (FLIGHT_Y+yBack)/2, 120], g1, 'soft');
 
   /* ---- 2 этаж ---- */
   const slabShape = new THREE.Shape(slabPoly().map(([x,y]) => new THREE.Vector2(x*S, y*S)));
@@ -264,6 +269,18 @@ function buildScene(){
   addShell(flat, g2, new THREE.Vector3(0,1,0), new THREE.Vector3(mid, zc*S, -DEPTH2/2*S));
   const backQ = quad([[-T,DEPTH2-s,zc],[LEN2+T,DEPTH2-s,zc],[LEN2+T,DEPTH2,zw],[-T,DEPTH2,zw]], mat.ceil);
   addShell(backQ, g2, new THREE.Vector3(0, s, -(c-W2)), new THREE.Vector3(mid, zw*S, -DEPTH2*S));
+  // балки поперёк зала и в складе: низ на BEAM_Z, верх по профилю потолка
+  const ceilBeam = (b) => {
+    const ys = [0, P.slope, b.y1 - P.slope, b.y1].filter((y, i, a) => y >= 0 && y <= b.y1 && a.indexOf(y) === i);
+    const top = ys.map(y => [y, Math.max(ceilAt(Math.min(y, DEPTH2)), BEAM_Z + 2)]);
+    const pts = [[0, BEAM_Z], [b.y1, BEAM_Z], ...top.slice().reverse()];
+    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u,v]) => new THREE.Vector2(u*S, v*S))), { depth:(b.x1-b.x0)*S, bevelEnabled:false });
+    geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,-1), new THREE.Vector3(0,1,0), new THREE.Vector3(1,0,0)).setPosition(b.x0*S, H1*S, 0));
+    const mesh = new THREE.Mesh(geo, mat.ceil);
+    mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeStatic));
+    g2.add(mesh);
+  };
+  BEAMS.forEach(ceilBeam); STORE_BEAMS.forEach(ceilBeam);
   railing([RAIL_X, 2, H1], [RAIL_X, FLIGHT_Y, H1], g2, 100);
   box(RAIL_X-2, RAIL_X, 0, FLIGHT_Y, H1-SLAB, H1, mat.red, g2, { edges:false });
   const wx = sp.wx, r = P.winD/2, wz = H1 + P.winC;
