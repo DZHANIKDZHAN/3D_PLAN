@@ -250,3 +250,4 @@ body{margin:0}
 .plan .pnlF{fill:var(--ink)}
 .plan .pnl{fill:var(--floor);stroke:none}
 .plan .ltIn{fill:none;stroke:#b8860b;stroke-width:.9;vector-effect:non-scaling-stroke}
+.plan .ltRail{fill:#2b2b2b;stroke:#2b2b2b;stroke-width:.8;vector-effect:non-scaling-stroke}

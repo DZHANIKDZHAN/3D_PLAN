@@ -328,6 +328,12 @@ export function planF1(opts = {}){     // opts.noBar — без оборудов
 const hzS = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
 export function lightSym(p, r){
   const x = p.x, y = p.y;
+  if (p.kind === 'track') {          // шинопровод со спотами — дополнительный знак (ГОСТ 21.210, п. 4.7)
+    const L = p.len / 2, n = p.spots || 4;
+    let o = rectS(x - L, y - r * .18, x + L, y + r * .18, 'ltRail');
+    for (let i = 0; i < n; i++) { const cx = x - L + (i + .5) * p.len / n; o += `<circle class="lt" cx="${r1(cx)}" cy="${r1(-y)}" r="${r1(r * .45)}"/>`; }
+    return o;
+  }
   if (p.kind === 'strip') {
     const L = p.len / 2;
     return rectS(x - L, y - r * .45, x + L, y + r * .45, 'lt') + rectS(x - L + r * .22, y - r * .22, x + L - r * .22, y + r * .22, 'ltIn');
@@ -350,9 +356,9 @@ export function lightsS(floor, fs, detail = false){
       continue;
     }
     s += lightSym(p, r);
-    const lx = p.x + (p.kind === 'strip' ? p.len/2 + fs*.2 : r * (p.kind === 'edison' ? 1.5 : 1) + fs*.2), ly = p.y + r*.9;
+    const lx = p.x + (p.len ? p.len/2 + fs*.2 : r * (p.kind === 'edison' ? 1.5 : 1) + fs*.2), ly = p.y + r*.9;
     s += textS(lx, ly, p.id, 'ltT', fs*.5, { anchor:'start' });
-    if (detail) s += textS(lx, ly - fs*.5, `${p.power} Вт${p.z ? ' / ' + hzS(p.z) : ''}`, 'skH', fs*.4, { anchor:'start' });
+    if (detail) s += textS(lx, ly - fs*.5, `${p.power} Вт${p.mount === 'soffit' ? ' / по низу марша' : p.z ? ' / ' + hzS(p.z) : ''}`, 'skH', fs*.4, { anchor:'start' });
   }
   return s;
 }

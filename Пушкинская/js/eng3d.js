@@ -117,6 +117,19 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       sh.position.copy(v3(p.x, p.y, z + 7)); g.add(sh);
       const b = new THREE.Mesh(new THREE.SphereGeometry(5 * S, 16, 12), MAT.bulb); b.position.copy(v3(p.x, p.y, z + 2)); g.add(b);
       const L = new THREE.PointLight(0xfff0dc, 12, 0, 2); L.position.copy(v3(p.x, p.y, z - 6)); g.add(L);
+    } else if (p.kind === 'track') {           // шинопровод по низу марша, споты вниз на рабочую зону
+      const xa = p.x - p.len / 2, xb = p.x + p.len / 2, zf = x => (p.mount === 'soffit' ? underFlight(x) : top) - 2;
+      seg(g, [xa, p.y, zf(xa)], [xb, p.y, zf(xb)], 1.3, MAT.cord, 8);
+      const n = p.spots || 4;
+      for (let i = 0; i < n; i++) {
+        const x = xa + (i + .5) * p.len / n, zt = zf(x);
+        seg(g, [x, p.y, zt], [x, p.y, zt - 5], .5, MAT.cord, 6);
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(3.2 * S, 3.6 * S, 10 * S, 14), MAT.shade);
+        sp.position.copy(v3(x, p.y - 2, zt - 10)); sp.rotation.x = -.35; g.add(sp);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(2.8 * S, 14), MAT.disc);
+        lens.position.copy(v3(x, p.y - 3.8, zt - 14.6)); lens.rotation.x = Math.PI / 2 - .35; g.add(lens);
+      }
+      const L = new THREE.PointLight(0xfff4e6, 14, 0, 2); L.position.copy(v3(p.x, p.y, zf(p.x) - 22)); g.add(L);
     } else if (p.kind === 'strip') {
       boxAt(g, p.x - p.len / 2, p.x + p.len / 2, p.y - 3, p.y + 3, z, z + 4, MAT.disc);
       for (const dx of [-p.len / 2 + 10, p.len / 2 - 10]) seg(g, [p.x + dx, p.y, z + 4], [p.x + dx, p.y, top], .25, MAT.cord, 5);
@@ -197,9 +210,9 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   for (const e of EQUIPMENT) {
     if (e.kind === 'tv') {
       const g = MD(e.floor), z0 = zW(e.floor, e.z0);
-      const scr = e.wall === 'back' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
-      if (e.wall === 'back') {
-        const yb = back1(e.x);
+      const scr = e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
+      if (e.wall !== 'right') {
+        const yb = e.y ?? back1(e.x);
         boxAt(g, e.x - e.w / 2, e.x + e.w / 2, yb - 4, yb, z0, z0 + e.h, MAT.tvFrame);
         const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
         pl.position.copy(v3(e.x, yb - 4.05, z0 + e.h / 2)); g.add(pl);
@@ -217,6 +230,11 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       labels.push({ floor: 1, cat: 'media', text: 'Вывеска', pos: [e.x, e.y - 20, z0 + e.h + 20], cls: 'soft' });
     }
   }
-  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'back');
-  if (tv.length) labels.push({ floor: 1, cat: 'media', text: `Телевизоры-меню ×${tv.length}`, pos: [(tv[0].x + tv.at(-1).x) / 2, back1(200) - 30, tv[0].z0 + tv[0].h + 18], cls: 'soft' });
+  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'flight');
+  if (tv.length) {   // общая рама: две перекладины за телевизорами и стойки к перекрытию
+    const x0 = Math.min(...tv.map(e => e.x - e.w / 2)) - 2, x1 = Math.max(...tv.map(e => e.x + e.w / 2)), yb = tv[0].y, z0 = tv[0].z0;
+    for (const z of [z0 + 15, z0 + tv[0].h - 15]) boxAt(MD(1), x0, x1, yb, FLIGHT_Y, z - 2, z + 2, MAT.tvFrame);   // к боковине марша
+    for (const x of [(x0 + x1) / 2, x1 - 20].filter(x => x > RAIL_X)) seg(MD(1), [x, yb + 1.5, z0 + tv[0].h - 15], [x, yb + 1.5, H1 - SLAB], .9, MAT.tvFrame, 8);   // к перекрытию
+    labels.push({ floor: 1, cat: 'media', text: `Телевизоры-меню ×${tv.length}`, pos: [(tv[0].x + tv.at(-1).x) / 2, yb - 30, z0 - 15], cls: 'soft' });
+  }
 }

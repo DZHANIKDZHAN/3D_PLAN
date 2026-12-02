@@ -128,12 +128,13 @@ function lightTreeS(floor){
 }
 function tvS(fs){
   let o = '';
+  const yTv = e => e.y ?? back1(e.x);                     // задняя сторона телевизора-меню
   for (const e of EQUIPMENT) if (e.kind === 'tv') {
-    if (e.wall === 'back') o += rectS(e.x - e.w / 2, back1(e.x) - 8, e.x + e.w / 2, back1(e.x) - 3, 'tvR');
+    if (e.wall !== 'right') o += rectS(e.x - e.w / 2, yTv(e) - 5, e.x + e.w / 2, yTv(e), 'tvR');
     else o += rectS(W1 - 8, e.y - e.w / 2, W1 - 3, e.y + e.w / 2, 'tvR');
   }
-  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall === 'back');
-  if (tv.length) o += textS((tv[0].x + tv.at(-1).x) / 2, back1(200) - 22, `ТВ 43″ ×${tv.length} вертикально, низ ${hz(tv[0].z0)}`, 'tvT', fs * .5);
+  const tv = EQUIPMENT.filter(e => e.kind === 'tv' && e.wall !== 'right');
+  if (tv.length) o += textS((tv[0].x + tv.at(-1).x) / 2, yTv(tv[0]) - 16, `ТВ-меню 43″ ×${tv.length} на раме, низ ${hz(tv[0].z0)}`, 'tvT', fs * .5);
   const q = EQUIPMENT.find(e => e.kind === 'tv' && e.wall === 'right');
   if (q) o += textS(W1 - 14, q.y, `ТВ очереди, низ ${hz(q.z0)}`, 'tvT', fs * .5, { rot: -90 });
   return o;
@@ -320,6 +321,7 @@ export function vkPlan1(){
 }
 
 /* ---------- развёртка задней стены бара (вид из зала): X — вдоль стены, вверх — высота ---------- */
+const TV_Z0 = EQUIPMENT.find(e => e.kind === 'tv' && e.wall !== 'right')?.z0 ?? 0;
 export function barWall(){
   const fs = 9, box = [-40, BACK_W + 110, -36, 390];
   const soff = x => x < SW ? LAND_Z - STAIR_T : U_LOW + (x - SW) / (W1 - SW) * (U_HIGH - U_LOW);
@@ -330,9 +332,9 @@ export function barWall(){
   b += textS(SW + 150, (U_LOW + U_HIGH) / 2 + 14, 'низ верхнего марша', 'sub', fs * .7, { rot: -Math.atan2(U_HIGH - U_LOW, W1 - SW) * 180 / Math.PI });
   for (const it of BAR_ITEMS) b += rectS(it.x0, 0, it.x1, it.h, 'eq') + textS((it.x0 + it.x1) / 2, it.h / 2, it.id, 'lbl in', fs * .75);
   for (const c of TOP_ITEMS) if (c.z0) b += rectS(c.x0, c.z0, c.x1, c.z0 + (c.h || 30), 'teq');
-  for (const e of EQUIPMENT) if (e.kind === 'tv' && e.wall === 'back') b += rectS(e.x - e.w / 2, e.z0, e.x + e.w / 2, e.z0 + e.h, 'tvR') + textS(e.x, e.z0 + e.h / 2, e.id, 'lbl in', fs * .7);
+  for (const e of EQUIPMENT) if (e.kind === 'tv' && e.wall !== 'right') b += rectS(e.x - e.w / 2, e.z0, e.x + e.w / 2, e.z0 + e.h, 'tvR') + textS(e.x, e.z0 + e.h / 2, e.id, 'lbl in', fs * .7);
   b += lineS(4, 200, BACK_W - 4, 200, 'cab');
-  for (const s of SOCKETS) if (s.floor === 1 && s.y > back1(s.x) - 8) {
+  for (const s of SOCKETS) if (s.floor === 1 && (s.y > back1(s.x) - 8 || s.mount === 'flight')) {
     b += lineS(s.x, 200, s.x, s.z + 4, 'cab');
     b += rectS(s.x - 3.5, s.z - 3.5, s.x + 3.5, s.z + 3.5, s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk');
     b += textS(s.x, s.z + (s.z > 150 ? 9 : -9), `${s.id}·${s.n}`, 'skT', fs * .55);
@@ -341,7 +343,7 @@ export function barWall(){
   for (const f of FIXTURES) if (f.floor === 1 && f.w) b += rectS(f.x - f.w / 2, f.z0 || 0, f.x + f.w / 2, (f.z0 || 0) + f.h, f.type === 'pump' ? 'pumpR' : 'filtR');
   const mark = (z, lab) => lineS(BACK_W + 8, z, BACK_W + 20, z, 'dl') + textS(BACK_W + 23, z, lab, 'dt', fs * .7, { anchor: 'start' });
   b += mark(0, '±0,000 пол') + mark(15, '+0,150 вода') + mark(86, '+0,860 столешницы') + mark(110, '+1,100 розетки') +
-       mark(165, '+1,650 низ ТВ') + mark(200, '+2,000 кабель') + mark(U_LOW, `${hz(U_LOW)} низ марша`);
+       mark(TV_Z0, `${hz(TV_Z0)} низ ТВ`) + mark(200, '+2,000 кабель') + mark(U_LOW, `${hz(U_LOW)} низ марша`);
   b += dimS(0, 0, BACK_W, 0, -20, dec(BACK_W), fs * .85);
   return svgDoc('bw', ...box, fs, b, 'Развёртка задней стены бара');
 }
@@ -506,6 +508,7 @@ export function legendSymbol(kind){
     case 'ceiling': return s(lightSym({ kind: 'ceiling', x: 0, y: 0 }, 8));
     case 'edison': return s(lightSym({ kind: 'edison', x: 0, y: 0 }, 8));
     case 'strip': return s(lightSym({ kind: 'strip', x: 0, y: 0, len: 44 }, 8));
+    case 'track': return s(lightSym({ kind: 'track', x: 0, y: 0, len: 46, spots: 4 }, 8));
     case 'cove': return s(lineS(-24, 0, 24, 0, 'cove'));
     case 'cable': return s(plineS([[-26, 0], [26, 0]], 'cab') + [-10, 10].map(x => plineS([[x - 3, 3], [x, 3], [x, -3], [x + 3, -3]], 'cabZ')).join(''));
     case 'cableL': return s(plineS([[-26, 0], [26, 0]], 'cabL'));
