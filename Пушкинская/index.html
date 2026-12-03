@@ -8,16 +8,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612032043">
+<link rel="stylesheet" href="css/style.css?v=202612032224">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
 <div class="page">
   <header class="head">
     <div>
-      <p class="eyebrow">Помещение под кофейню · обмеры 27.11.2026 · размеры в сантиметрах</p>
+      <p class="eyebrow">Помещение под кофейню · обмеры 27.11 и 02.12.2026 · размеры в сантиметрах</p>
       <h1>Обмерный план кофейни</h1>
-      <p class="lede">На 1 этаже вход и лестница. Основной зал на 2 этаже, под скатной крышей. Модель можно вращать, а можно пройтись внутри от первого лица — кнопка «Пройтись внутри». <b>Оранжевым</b> отмечено то, что ещё уточняется.</p>
+      <p class="lede">На 1 этаже вход, лестница и бар. Основной зал на 2 этаже, под скатной крышей. Модель можно вращать, а можно пройтись внутри от первого лица — кнопка «Пройтись внутри». <b>Оранжевым</b> отмечено то, что ещё уточняется.</p>
       <p class="doclink"><a href="docs/">Документы — альбом эскизного проекта на листах A3 →</a></p>
     </div>
     <dl class="kpis">
@@ -113,7 +113,7 @@
         <p class="cap">Гостевой бар <span>вид со стороны гостей · сетка 50 см</span></p>
         <div class="sheet" id="svg-bar-front"></div>
         <ul class="list plain bar-list" id="bar-list"></ul>
-        <p class="hint">Сверху — вид сверху, вход внизу. Голубые прямоугольники — оборудование у задней стены слева направо, у каждого подписаны размер и высота; мойка стоит боком, чаша со стороны бариста. Оранжевое — гостевой бар: столешница, оранжевая линия — подсветка под свесом, справа витрина. Ниже — та же стойка спереди, глазами гостя: металлический лист, LED-экран из модулей, столешница, витрина. Оранжевые цифры — пока оценка. Серый пунктир — край лестницы над головой. ЩР — электрощит на левой стене.</p>
+        <p class="hint">Сверху — вид сверху, вход внизу. Голубые прямоугольники — оборудование у задней стены слева направо и рабочие столы у левой стены; у оборудования подписан номер позиции, длины — размерной цепочкой вдоль стены, полные размеры — в списке ниже; пунктиром — техника на столешницах; мойка стоит боком, чаша со стороны бариста. Оранжевое — гостевой бар: столешница, оранжевая линия — подсветка под свесом, справа витрина. Ниже — та же стойка спереди, глазами гостя: металлический лист, LED-экран из модулей, столешница, витрина. Оранжевые цифры — пока оценка. Серый пунктир — край лестницы над головой. ЩР — электрощит на левой стене.</p>
       </section>
 
       <section id="view-plan-2" role="tabpanel" aria-labelledby="tab-plan-2" hidden>
@@ -140,7 +140,7 @@
 
       <section class="card">
         <h2>Ещё уточняется</h2>
-        <p class="note">Эти значения пока оценочные. Ползунками можно примерить свои цифры: модель меняется только у вас на экране, а после обновления страницы всё возвращается к исходным размерам.</p>
+        <p class="note">Ширина скатов и высота окна от пола пока оценочные; потолок, диаметр и место окна замерены 02.12.2026. Ползунками можно примерить свои цифры: модель меняется только у вас на экране, а после обновления страницы всё возвращается к исходным размерам.</p>
         <div class="param"><label for="p-ceil">Потолок 2 этажа, плоская часть</label><output id="o-ceil" for="p-ceil"></output><input type="range" id="p-ceil" min="240" max="340" step="1"></div>
         <div class="param"><label for="p-slope">Ширина скатов от стены</label><output id="o-slope" for="p-slope"></output><input type="range" id="p-slope" min="0" max="150" step="5"></div>
         <div class="param"><label for="p-winD">Круглое окно, диаметр</label><output id="o-winD" for="p-winD"></output><input type="range" id="p-winD" min="50" max="130" step="1"></div>
@@ -149,10 +149,10 @@
         <button type="button" class="btn" id="p-reset">Вернуть исходные значения</button>
         <p class="note" style="margin:14px 0 8px">Ещё не замерено:</p>
         <ul class="list">
-          <li>Вход: дверь, узкое окно справа и фрамуга — сейчас оценка по фото. Под фрамугу собирается LED-дисплей 128 × 32.</li>
+          <li>Вход: дверь, узкое окно справа и фрамуга — сейчас оценка по фото. Под фрамугу собирается LED-дисплей.</li>
           <li>Высота тамбура. Сейчас он нарисован на всю высоту этажа.</li>
           <li>Точное место ввода воды и канализации — сейчас по фото; санузел ставится за новой стеной у склада.</li>
-          <li>Место щита ЩР-1: сейчас висит над мойкой, перенос обсуждается. Мощность — 3 фазы по 5 кВт.</li>
+          <li>Место щита ЩР-1: сейчас висит над мойкой, перенос обсуждается.</li>
           <li>Вентиляция и вытяжка.</li>
         </ul>
       </section>
@@ -162,7 +162,7 @@
         <ul class="list plain">
           <li>Размер «от перил до склада» на эскизе 2 этажа считается от перил второго света. Отсюда ширина второго света в карточке выше.</li>
           <li>Внизу у входа лестница поворачивает дугой забежными ступенями. Дальше прямой марш вдоль левой стены, площадка и верхний марш вдоль задней стены до 2 этажа. Высоты ступеней рассчитаны.</li>
-          <li>Скаты идут вдоль обеих длинных стен. Плоский потолок зала взят по высокой части склада.</li>
+          <li>Скаты идут вдоль обеих длинных стен. Высоты потолка зала — по замеру 02.12.2026, ширина скатов — оценка.</li>
           <li>Толщина стен и перекрытия условные, только для чертежа. Размеры комнат — по замерам изнутри.</li>
         </ul>
       </section>
@@ -171,8 +171,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612032043","./js/eng3d.js":"./js/eng3d.js?v=202612032043","./js/engineering.js":"./js/engineering.js?v=202612032043","./js/geometry.js":"./js/geometry.js?v=202612032043","./js/info.js":"./js/info.js?v=202612032043","./js/interior3d.js":"./js/interior3d.js?v=202612032043","./js/plans.js":"./js/plans.js?v=202612032043","./js/sheets.js":"./js/sheets.js?v=202612032043","./js/walk-zones.js":"./js/walk-zones.js?v=202612032043","./data/elektrika.js":"./data/elektrika.js?v=202612032043","./data/mebel.js":"./data/mebel.js?v=202612032043","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612032043","./data/otdelka.js":"./data/otdelka.js?v=202612032043","./data/razmery.js":"./data/razmery.js?v=202612032043","./data/santehnika.js":"./data/santehnika.js?v=202612032043"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612032224","./js/eng3d.js":"./js/eng3d.js?v=202612032224","./js/engineering.js":"./js/engineering.js?v=202612032224","./js/geometry.js":"./js/geometry.js?v=202612032224","./js/info.js":"./js/info.js?v=202612032224","./js/interior3d.js":"./js/interior3d.js?v=202612032224","./js/plans.js":"./js/plans.js?v=202612032224","./js/sheets.js":"./js/sheets.js?v=202612032224","./js/walk-zones.js":"./js/walk-zones.js?v=202612032224","./data/elektrika.js":"./data/elektrika.js?v=202612032224","./data/mebel.js":"./data/mebel.js?v=202612032224","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612032224","./data/otdelka.js":"./data/otdelka.js?v=202612032224","./data/razmery.js":"./data/razmery.js?v=202612032224","./data/santehnika.js":"./data/santehnika.js?v=202612032224"}}
 </script>
-<script type="module" src="js/app.js?v=202612032043"></script>
+<script type="module" src="js/app.js?v=202612032224"></script>
 </body>
 </html>

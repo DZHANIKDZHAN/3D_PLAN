@@ -62,7 +62,7 @@ ok(GB.vit.length < GB.length, 'витрина длиннее всего гост
 ok(GB.zones.every(z => z.x1 - z.x0 > 0), 'места на столешнице (касса, урна, выдача) не помещаются');
 ok(GB.screen.x0 >= GB.x0 && GB.screen.x1 <= GB.vit.x0, 'LED-экран заходит на витрину или за край стойки');
 ok(GB.screen.z0 > 0, 'LED-экран ниже пола');
-warn(GB.passLeft >= 60, `проход за стойку слева, у лестницы, всего ${GB.passLeft.toFixed(1)} — бариста не пройти`);
+warn(GB.passLeft >= 60, `проход за стойку слева, у лестницы, всего ${GB.passLeft.toFixed(1)} — бариста проходит только боком`);
 warn(GB.vitAisle >= 80, `за витриной остаётся ${GB.vitAisle.toFixed(1)} — тесно`);
 warn(Math.max(...B.BAR_ITEMS.map(i => i.h)) <= G.U_LOW, 'оборудование бара выше низа верхнего марша');
 

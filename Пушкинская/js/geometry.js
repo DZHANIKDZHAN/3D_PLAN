@@ -66,6 +66,7 @@ export const LEN2 = W1 + D.floor2.backFromStair;                         // дл
 export const DEPTH2 = D.floor2.widthStairEnd, DEPTH2_FAR = D.floor2.widthFarEnd;
 export const STORE_X = LEN2 - D.store.alongFacade;                       // стенка склада со стороны зала
 export const RAIL_X = STORE_X - D.floor2.railToStore;                    // перила второго света
+export const RAIL_H = D.railings.secondLight, STAIR_RAIL_H = D.railings.stair;  // высоты перил — оценка
 export const STORE_Y = D.store.depth, STORE_T = D.store.wall;
 export const STORE_DOOR_X0 = STORE_X + D.store.doorFrom, STORE_DOOR_X1 = STORE_DOOR_X0 + D.store.doorWidth;
 export const F2 = [[0,0],[LEN2,0],[LEN2,DEPTH2_FAR],[0,DEPTH2]];

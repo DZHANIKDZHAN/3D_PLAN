@@ -4,7 +4,7 @@ import { D, T, SLAB, W1, L1, R1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, F1, back
   LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, windRay, W2, LEN2, DEPTH2, DEPTH2_FAR, STORE_X, RAIL_X, STORE_Y,
   STORE_T, STORE_DOOR_X0, STORE_DOOR_X1, back2, slabPoly, P, winXabs, buildSpec, AREA2, AREA_STORE, FREE1, VOID,
   PASSAGE, m2, cm, U_LOW, U_HIGH, BEAMS, STORE_BEAMS, BEAM_Z, CLOSET_X, CLOSET_T, Y_CUT, STAIR_T, soffitAt,
-  partTop, BACK_W, AREA_WC } from './geometry.js';
+  partTop, BACK_W, AREA_WC, RAIL_H, STAIR_RAIL_H } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES, pipes as PIPES } from '../data/santehnika.js';
 import { furniture as FURNITURE } from '../data/mebel.js';
@@ -512,7 +512,7 @@ export function sectionA(){
   for (let k = 1; k <= UP_N; k++) { const x0 = SW+(k-1)*D2, z = (LOW_N+k)*R; steps.push([x0, z], [x0+D2, z]); }
   b += plineS(steps, 'tr') + lineS(SW, U_LOW, W1, U_HIGH, 'tr') + lineS(0, LAND_Z, SW, LAND_Z, 'tr');
   for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(bm.x0, H1+BEAM_Z, bm.x1, zc, 'w');
-  b += lineS(SW, LAND_Z+90, W1, H1+90, 'rail');
+  b += lineS(SW, LAND_Z+STAIR_RAIL_H, W1, H1+STAIR_RAIL_H, 'rail');
   b += lineS(0, H1+W2, LEN2, H1+W2, 'muted');
   b += rectS(STORE_DOOR_X0, H1, STORE_DOOR_X1, H1+D.store.doorHeight, 'thin');
   const kCut = WIND_N + Math.ceil((SEC_A_Y - WIND_Y) / D1S);
@@ -521,7 +521,7 @@ export function sectionA(){
   b += rectS(-T, -12, 0, zc+8, 'w') + rectS(W1, -12, W1+T, H1-SLAB, 'w') + rectS(0, -12, W1, 0, 'w');
   b += rectS(RAIL_X, H1-SLAB, LEN2+T, H1, 'w') + rectS(LEN2, H1, LEN2+T, zc+8, 'w') + rectS(-T, zc, LEN2+T, zc+8, 'w');
   b += rectS(STORE_X, H1, STORE_X+STORE_T, zc, 'w');
-  b += lineS(RAIL_X, H1, RAIL_X, H1+100, 'rail');
+  b += lineS(RAIL_X, H1, RAIL_X, H1+RAIL_H, 'rail');
   b += textS((SW+W1)/2, 130, '1 этаж', 'lbl', fs);
   b += textS((SW+RAIL_X)/2, H1+155, 'второй', 'lbl', fs*.85) + textS((SW+RAIL_X)/2, H1+131, 'свет', 'lbl', fs*.85);
   b += textS(hx+36, H1+150, 'Зал 2 этажа', 'lbl', fs) + textS((STORE_X+LEN2)/2, H1+150, 'Склад', 'lbl', fs);
@@ -542,9 +542,9 @@ export function sectionB(){
   b += rectS(0, 0, Y, H1-SLAB, 'ghost') + rectS(0, 0, Y, H1-SLAB, 'dash');
   b += textS(Y/2, 170, 'соседнее помещение', 'sub', fs*.95);
   b += polyS([[0,H1],[Y,H1],[Y,zw],[Y-s,zc],[s,zc],[0,zw]], 'fl');
-  b += lineS(0, H1+100, FLIGHT_Y, H1+100, 'rail');
+  b += lineS(0, H1+RAIL_H, FLIGHT_Y, H1+RAIL_H, 'rail');
   const nP = Math.max(1, Math.round(FLIGHT_Y / 90));
-  for (let i = 0; i <= nP; i++) { const y = FLIGHT_Y * i / nP; b += lineS(y, H1, y, H1+100, 'rail'); }
+  for (let i = 0; i <= nP; i++) { const y = FLIGHT_Y * i / nP; b += lineS(y, H1, y, H1+RAIL_H, 'rail'); }
   b += textS(FLIGHT_Y/2, H1+125, 'перила второго света, за ними лестница', 'sub', fs*.8);
   const dx = secBX() - wx;
   if (Math.abs(dx) < r) {

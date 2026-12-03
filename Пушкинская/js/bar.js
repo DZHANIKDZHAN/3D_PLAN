@@ -50,7 +50,7 @@ export const TOP_ITEMS = counterTop.map(c => {
   const s = supportOf(c.on);
   return { ...c, support: s || null, z0: s ? s.h : 86, x0: c.x - c.w / 2, x1: c.x + c.w / 2, y0: c.y - c.d / 2, y1: c.y + c.d / 2 };
 });
-/* итог по 1 этажу: мощность, напряжение 380, точки воды и слива */
+/* итог по технике бара 1 этажа: мощность, напряжение 380, точки воды и слива */
 export const LOAD1 = (() => {
   const all = [...barLine.items, ...counterTop, { power: guestBar.vitrine.power || 0, voltage: guestBar.vitrine.voltage }];
   return {

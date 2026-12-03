@@ -29,7 +29,7 @@ const MAT = {
   filter: std({ color: 0x2f7fd6, roughness: .35 }),
   'В1': std({ color: 0x1f6fd1, roughness: .4 }),
   'К1': std({ color: 0x8a7a68, roughness: .6 }),
-  'К1н': std({ color: 0xa0522d, roughness: .55 }),
+  'К1Н': std({ color: 0xa0522d, roughness: .55 }),
 };
 
 function canvasMat(w, h, draw, emissive = 1){
@@ -61,9 +61,10 @@ const queueMat = (vertical) => vertical ? canvasMat(276, 480, (g, w, h) => {   /
   ['17', '18', '21'].forEach((n, i) => { g.fillStyle = '#d8d6d0'; g.fillText(n, 30, 112 + i * 56); });
   ['14', '15'].forEach((n, i) => { g.fillStyle = '#ffb066'; g.fillText(n, w / 2 + 24, 112 + i * 56); });
 }, .9);
-/* объёмные световые буквы: только буквы, без короба — фон прозрачный */
-function lettersMat(lines, color){
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 410;
+/* объёмные световые буквы: только буквы, без короба — фон прозрачный; aspect — длина / высота вывески,
+   чтобы буквы не растягивались (вывеска 130 × 40, неон 240 × 90) */
+function lettersMat(lines, color, aspect = 2.5){
+  const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 / aspect);
   const g = c.getContext('2d'), lh = c.height / lines.length;
   g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.shadowColor = color; g.shadowBlur = 18;
@@ -192,7 +193,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   }
 
   /* ---- ретро-кабели групп на керамических изоляторах: каждая группа — свой кабель (CABLES).
-     На общем участке кабели идут рядами в 4 см: по горизонтали — один под другим, по вертикали — рядом вдоль стены. ---- */
+     На общем участке кабели идут рядами через 2,5 см: по горизонтали — один под другим, по вертикали — рядом вдоль стены. ---- */
   const insGeo = new THREE.CylinderGeometry(1.1 * S, 1.3 * S, 2.4 * S, 10);
   const insPos = [[], []], done = new Set();
   const flOf = (a, b) => Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1;
@@ -225,7 +226,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     WR(fl).add(im);
   }
 
-  /* ---- трубы: В1 синяя, К1 серо-коричневая, К1н — напорная ---- */
+  /* ---- трубы: В1 синяя, К1 серо-коричневая, К1Н — напорная ---- */
   for (const p of PIPES) {
     const g = sub(VK(p.floor), INFO.pipe(p)), pts = p.points.map(q => [q[0], q[1], p.floor === 2 ? q[2] + H1 : q[2]]);
     const r = Math.max(1.1, p.d / 20), m = MAT[p.sys] || MAT['В1'];
@@ -273,12 +274,12 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       }
     }
     if (e.kind === 'sign') {                   // буквы на 4 см от стены, за ними — тонкая подложка-тень
-      const g = sub(MD(1), INFO.sign(e)), z0 = e.z0, mat = lettersMat(e.lines || ['КОФЕ'], e.color || '#ff7a1a');
+      const g = sub(MD(1), INFO.sign(e)), z0 = e.z0, mat = lettersMat(e.lines || ['КОФЕ'], e.color || '#ff7a1a', e.w / e.h);
       for (const d of [4, 3.4]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat); pl.position.copy(v3(e.x, e.y - d, z0 + e.h / 2)); g.add(pl); }
       labels.push({ floor: 1, cat: 'media', text: 'Вывеска «Coffee Exchange»', pos: [e.x, e.y - 30, z0 + e.h + 25], cls: 'soft' });
     }
     if (e.kind === 'neon') {                   // неон на акриле: на стене (left — лицом +X) или перед шторой (лицом −X)
-      const g = sub(MD(2), INFO.sign(e)), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a'), dir = e.wall === 'left' ? 1 : -1;
+      const g = sub(MD(2), INFO.sign(e)), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a', e.w / e.h), dir = e.wall === 'left' ? 1 : -1;
       const px = e.wall === 'left' ? e.x + 4 : e.x;
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat);
       pl.rotation.y = dir * Math.PI / 2; pl.position.copy(v3(px, e.y, z0 + e.h / 2)); g.add(pl);

@@ -1,10 +1,11 @@
 /* Чертежи для альбома документов (docs/): электрика ЭО и ЭМ, однолинейная схема щита, вода и канализация,
-   развёртка стены бара, гостевой бар и мебель для мебельщиков, вывеска на фасаде.
+   развёртки задней стены бара, правой стены 1 этажа и стен 2 этажа, гостевой бар и мебель для мебельщиков,
+   расстановка мебели 2 этажа, вывеска и узел фрамуги, знаки условных обозначений.
    Всё строится из data/ через geometry.js, bar.js и engineering.js. Без 3D — можно звать из тестов.
    Обозначения на планах — по ГОСТ 21.210-2014, на схеме — по ГОСТ 2.702/2.755 (эскиз, расшифровка в легенде). */
 import { W1, L1, T, F1, back1, SW, RAIL_X, FLIGHT_Y, LEN2, DEPTH2, H1, BACK_W, U_LOW, U_HIGH, LAND_Z, STAIR_T,
   slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X, DOOR_U0, DOOR_U1, TRANSOM, ENTRY_H, FRAME, FACADE_Y,
-  SLAB, W2, P, winXabs, BEAMS, STORE_BEAMS, BEAM_Z, STORE_T, STORE_Y, back2, WIND_Y, WIND_N, STR_N, D1S, R as RISE, LOW_N, LOW_L, UP_N, D2 } from './geometry.js';
+  SLAB, W2, P, winXabs, BEAMS, STORE_BEAMS, BEAM_Z, STORE_T, STORE_Y, back2, WIND_Y, WIND_N, STR_N, D1S, R as RISE, LOW_N, LOW_L, UP_N, D2, RAIL_H } from './geometry.js';
 import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym, equip1S } from './plans.js';
 import { BAR_ITEMS, GUEST, TOP_ITEMS } from './bar.js';
 import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, LIGHT_IDS, CABLES, laneOf, edgeKeyOf, lineOfLight, supply, wiring, LIGHTS as LIGHTS_ALL } from './engineering.js';
@@ -86,7 +87,7 @@ function socketsS(floor, fs){
     o += sockSym(s.x, s.y, n, r, s);
     const L = lvl.get(s.id) || 0, f = fs * .52;
     const g = GROUPS.find(q => q.id === s.group);
-    const t1 = `${s.id}·${s.n || 1}${s.usb ? '+USB' : ''}`, t2 = `${g ? g.id : ''} ${hz(s.z)}${s.ip44 ? ' IP44' : ''}${s.kind === 'power' ? ' 32 А' : ''}`;
+    const t1 = `${s.id}·${s.n || 1}${s.usb ? '+USB' : ''}`, t2 = `${g ? g.id : ''} ${hz(s.z)}${s.ip44 ? ' IP44' : ''}${s.mount === 'outside' ? ' IP65' : ''}${s.kind === 'power' ? ' 32 А' : ''}`;
     if (!n) { o += textS(s.x + r * 1.1, s.y + f * .55, t1, 'skT', f, { anchor: 'start' }) + textS(s.x + r * 1.1, s.y - f * .55, t2, 'skH', f * .85, { anchor: 'start' }); continue; }
     const d = r * 2.3 + bundleMax(floor) * LANE(fs) + L * f * 2.3, cx = s.x + n[0] * d, cy = s.y + n[1] * d;
     if (L) o += lineS(s.x + n[0] * r * 1.9, s.y + n[1] * r * 1.9, cx - n[0] * f * .9, cy - n[1] * f * .9, 'skLead');
@@ -182,7 +183,7 @@ function tvS(fs){
 function signS(fs){
   let o = '';
   for (const e of EQUIPMENT) if (e.kind === 'sign')
-    o += rectS(e.x - e.w / 2, e.y - 4, e.x + e.w / 2, e.y, 'sign') + textS(e.x, e.y - 14, `вывеска «Coffee Exchange» ${e.w}×${e.h}, низ ${hz(e.z0)}`, 'sub', fs * .55);
+    o += rectS(e.x - e.w / 2, e.y - 4, e.x + e.w / 2, e.y, 'sign') + textS(e.x, e.y - 14, `вывеска «Coffee Exchange» ${e.w}×${e.h}, низ ≈${hz(e.z0)}`, 'sub', fs * .55);
   for (const e of EQUIPMENT) if (e.kind === 'transom') {
     const W = e.cols * e.module.w, ys = -VEST_D - T / 2 + 1 + (e.gap || 2);
     o += rectS(e.x - W / 2, ys, e.x + W / 2, ys + e.box, 'tvR') + textS(e.x, ys + e.box + 8, `LED-дисплей ${e.cols}×${e.rows}, изнутри`, 'tvT', fs * .45);
@@ -193,7 +194,7 @@ function panelS(floor, fs){
   if (PANEL.floor !== floor) return '';
   const p = PANEL, d = p.d || 15;
   return panelSym(p.x, p.y - p.w / 2, p.x + d, p.y + p.w / 2) + textS(p.x + d + fs * .4, p.y + fs * .5, p.id, 'lbl', fs * .7, { anchor: 'start' }) +
-    textS(p.x + d + fs * .4, p.y - fs * .4, hz(p.z), 'skH', fs * .5, { anchor: 'start' });
+    textS(p.x + d + fs * .4, p.y - fs * .4, `≈${hz(p.z)}`, 'skH', fs * .5, { anchor: 'start' });   // место щита — оценка по фото
 }
 
 /* ЭО и ЭМ: mode 'eo' — свет, выключатели, трасса гр.10; 'em' — розетки, трассы, щит, ТВ, вывеска */
@@ -321,7 +322,7 @@ export function singleLine(){
 }
 
 /* ---------- вода и канализация ---------- */
-const PIPE_CLS = { 'В1': 'pB', 'К1': 'pK', 'К1н': 'pKn' };
+const PIPE_CLS = { 'В1': 'pB', 'К1': 'pK', 'К1Н': 'pKn' };
 /* вертикальная труба между этажами: кружок и марка «Ст В1-1» (ГОСТ 21.601) */
 const riserS = (x, y, sys, fs, label = true) => `<circle class="${PIPE_CLS[sys]}St" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(fs * .28)}"/>` +
   (label ? textS(x + fs * .5, y + (sys === 'В1' ? -1 : 1) * fs * .55, `Ст ${sys}-1`, `${PIPE_CLS[sys]}T`, fs * .45, { anchor: 'start' }) : '');
@@ -353,7 +354,7 @@ export function vkPlan2(){
   for (const p of PIPES) if (p.floor === 1 && p.points.some(q => q[2] > H1)) { const q = p.points.find(t => t[2] > H1); b += riserS(q[0], q[1], p.sys, fs); }
   for (const f of FIXTURES) if (f.floor === 2 && f.w) b += textS(f.x, f.y - f.d / 2 - 9, f.id, 'lbl', fs * .5);
   b += textS(1025, 424, 'К1 Ø50, i=0,03 → к вводу', 'pKT', fs * .4);
-  b += textS(520, DEPTH2 + 64, 'В1 на +0,100 и К1н на +0,060 — одной прямой по задней стене: за диванами и над верхним маршем, без подъёмов', 'pNote', fs * .45);
+  b += textS(520, DEPTH2 + 64, 'В1 на +0,100 и К1Н на +0,060 — одной прямой по задней стене: за диванами и над верхним маршем, без подъёмов', 'pNote', fs * .45);
   b += textS(10, -30, '↓ в углу — опуск через отверстие в площадке, под мойку 1 этажа', 'pNote', fs * .45, { anchor: 'start' });
   return svgDoc('v2', -160, LEN2 + 160, -70, DEPTH2 + 80, fs, b, 'Водоснабжение и канализация 2 этажа');
 }
@@ -368,7 +369,7 @@ export function vkPlan1(){
     b += textS(f.x - f.w / 2 - 3, f.y, f.type === 'pump' ? 'сололифт НС' : 'фильтр Ф', 'pNote', fs * .6, { anchor: 'end' });
   }
   b += pipesS(1, fs, false);
-  b += textS(14, L1 + 22, 'Ст В1-1 Ø25 и Ст К1н-1 Ø32 — опуск с 2 этажа в углу, через площадку; стояки закрыть коробом', 'pNote', fs * .62, { anchor: 'start' });
+  b += textS(14, L1 + 22, 'Ст В1-1 Ø25 (опуск с 2 этажа) и Ст К1Н-1 Ø32 (подъём на 2 этаж) — в углу, через площадку; стояки закрыть коробом', 'pNote', fs * .62, { anchor: 'start' });
   b += textS(190, back1(190) - 30, 'В1 Ø20 после фильтра, отводы Ø15: ринзер и смеситель, кофемашина, льдогенератор, бойлер', 'pBT', fs * .5);
   b += textS(190, back1(190) - 40, 'К1 Ø40 самотёком к сололифту, i≈0,03 →; выпуск льдогенератора не ниже +0,250', 'pKT', fs * .5);
   return svgDoc('v1', ...box, fs, b, 'Вода и канализация бара');
@@ -428,7 +429,7 @@ export function gbPlan(){
     b += textS(cx, g.yBack - 4, z.name.toLowerCase(), 'sub', fs * .7);
   }
   b += dimS(g.x0, g.yTop, g.x1, g.yTop, -34, cm(g.length), fs);
-  b += dimS(g.x0, g.yTop, v.x0, g.yTop, -20, dec(v.x0 - g.x0), fs) + dimS(v.x0, g.yTop, v.x1, g.yTop, -20, dec(v.length), fs);
+  b += dimS(g.x0, g.yTop, v.x0, g.yTop, -20, dec(v.x0 - g.x0), fs) + dimS(v.x0, g.yTop, v.x1, g.yTop, -20, dec(v.length), fs, true);   // длина витрины уточняется
   for (const z of g.zones) b += dimS(z.x0, g.yBack, z.x1, g.yBack, 12, dec(z.x1 - z.x0), fs * .85);
   b += dimS(g.x0, g.yTop, g.x0, g.yBack, 16, g.top.depth, fs) + dimS(g.x0 + 10, g.yTop, g.x0 + 10, g.yBody, 0, g.top.overhang, fs * .7);
   b += dimS(v.x1, v.y0, v.x1, v.y1, -16, dec(v.depth), fs);
@@ -464,12 +465,12 @@ export function gbBack(){
   }
   b += rectS(U(g.x0) - ins.panel, ins.plinth, U(g.x0), H - tT, 'sheet');
   b += dimS(0, 0, g.length, 0, -22, cm(g.length), fs);
-  b += dimS(U(v.x1), 0, U(v.x0), 0, -10, dec(v.length), fs * .85);
+  b += dimS(U(v.x1), 0, U(v.x0), 0, -10, dec(v.length), fs * .85, true);
   for (const z of g.zones) b += dimS(U(z.x1), 0, U(z.x0), 0, -10, dec(z.x1 - z.x0), fs * .85);
   const R = U(g.x0) + 6;
   b += dimS(R, 0, R, ins.plinth, -8, ins.plinth, fs * .8) + dimS(R, 0, R, ins.shelves[1], -18, ins.shelves[1], fs * .8)
      + dimS(R, 0, R, H - tT, -28, H - tT, fs * .8) + dimS(R, 0, R, H, -38, H, fs * .8);
-  b += dimS(-8, 0, -8, zVt, 12, cm(zVt), fs * .8);
+  b += dimS(-8, 0, -8, zVt, 12, cm(zVt), fs * .8, true);   // опоры витрины — оценка
   return svgDoc('gbb', ...box, fs, b, 'Гостевой бар — вид со стороны бариста');
 }
 export function gbSection(){
@@ -571,11 +572,12 @@ export function facadeSign(){
     b += rectS(sg.x - sg.w / 2, sg.z0, sg.x + sg.w / 2, sg.z0 + sg.h, 'dash');
     b += dimS(sg.x - sg.w / 2, sg.z0 + sg.h, sg.x + sg.w / 2, sg.z0 + sg.h, 12, sg.w, fs) + dimS(sg.x + sg.w / 2, sg.z0, sg.x + sg.w / 2, sg.z0 + sg.h, -12, sg.h, fs);
     b += dimS(0, sg.z0 + sg.h + 30, sg.x - sg.w / 2, sg.z0 + sg.h + 30, 0, cm(sg.x - sg.w / 2), fs);
-    b += dimS(sg.x - sg.w / 2 - 22, 0, sg.x - sg.w / 2 - 22, sg.z0, 0, sg.z0, fs);
+    b += dimS(sg.x - sg.w / 2 - 22, 0, sg.x - sg.w / 2 - 22, sg.z0, 0, sg.z0, fs, true);   // низ вывески — оценка; размер 130 × 40 согласован, без ≈
   }
   b += dimS(x0, 0, xd, 0, -14, D.vestibule.doorWidth, fs * .85, true) + dimS(xd, 0, x1, 0, -14, dec(x1 - xd), fs * .85, true) + dimS(x0, 0, x1, 0, -28, dec(x1 - x0), fs * .85, true);
   b += dimS(x0 - 8, 0, x0 - 8, TRANSOM.z0 - fr, 8, D.vestibule.doorHeight, fs * .8, true);
-  b += textS(box[0] + 4, box[3] - 14, 'Фасад у входа условно; размеры блока входа и вывески — оценка по фото владельца, замерить', 'sub', fs * .7, { anchor: 'start' });
+  b += textS(box[0] + 4, box[3] - 14, 'Фасад у входа условно; размеры блока входа и низ вывески — оценка по фото владельца, замерить', 'sub', fs * .7, { anchor: 'start' });
+  if (sg?.sizeNote) b += textS(box[0] + 4, box[3] - 25, `Вывеска ${sg.w} × ${sg.h} см — размер ${sg.sizeNote}`, 'sub', fs * .7, { anchor: 'start' });
   return svgDoc('fs', ...box, fs, b, 'Вход и вывеска на фасаде');
 }
 /* узел 1: разрез по фрамуге — стекло в раме, за ним короб дисплея на распорной штанге; улица слева */
@@ -623,7 +625,7 @@ export function wallRight1(){
   b += rectS(-T, -6, 0, U_HIGH + 6, 'w') + rectS(RW, -6, RW + T, ceil + 6, 'w') + lineS(-T, 0, RW + T, 0, 'thin');
   b += textS(-T / 2, U_HIGH / 2, 'задняя стена', 'onDark', fs * .7, { rot: -90 }) + textS(RW + T / 2, ceil / 2, 'фасад', 'onDark', fs * .7, { rot: -90 });
   b += textS(U(FLIGHT_Y) / 2, U_HIGH + 9, `верхний марш у правой стены, низ ${hz(U_HIGH)}`, 'sub', fs * .65);
-  b += textS((U(FLIGHT_Y) + RW) / 2, ceil + 9, `низ перекрытия ${hz(ceil)}`, 'sub', fs * .65);
+  b += textS((U(FLIGHT_Y) + RW) / 2, ceil + 9, `низ перекрытия ≈${hz(ceil)} (оценка)`, 'sub', fs * .65);   // толщина плиты условная
   // оборудование у задней стены, что стоит у правой стены
   const last = BAR_ITEMS.at(-1);
   b += rectS(U(last.y1), 0, U(last.y0), last.h, 'eq') + textS(U((last.y0 + last.y1) / 2), last.h / 2, last.id, 'lbl in', fs * .75);
@@ -654,7 +656,7 @@ export function wallRight1(){
   b += textS(U(321), 14, 'к Р9 — у пола в трубе', 'sub', fs * .55, { anchor: 'end' });
   // отметки
   const marks = [[0, '±0,000 пол'], [30, '+0,300 розетки'], [200, '+2,000 кабели'], ...(tvQ ? [[tvQ.z0, `${hz(tvQ.z0)} низ ТВ`], [tvQ.z0 + tvQ.h, `${hz(tvQ.z0 + tvQ.h)} верх ТВ`]] : []),
-    ...socks.filter(s => s.z > 250).map(s => [s.z, `${hz(s.z)} ${s.id}`]), [ceil, `${hz(ceil)} низ перекрытия`]].sort((p, q) => p[0] - q[0]);
+    ...socks.filter(s => s.z > 250).map(s => [s.z, `${hz(s.z)} ${s.id}`]), [ceil, `≈${hz(ceil)} низ перекрытия`]].sort((p, q) => p[0] - q[0]);
   let prev = -99; for (const [z, lab] of marks) { const zz = Math.max(z, prev + 9); b += lineS(xm, z, xm + 12, zz, 'dl') + textS(xm + 15, zz, lab, 'dt', fs * .7, { anchor: 'start' }); prev = zz; }
   // привязки от фасада (справа налево): киоски, розетки, витрина, край марша
   const k0 = ks.at(-1);
@@ -682,14 +684,15 @@ export function wall2Front(){
   const box = [-T - 14, LEN2 + T + fs * 14, -fs * 4.6, W2 + fs * 2.4];
   let b = gridS(0, LEN2, 0, W2, 50);
   b += rectS(0, 0, LEN2, W2, 'fl') + rectS(-T, -6, 0, W2 + 6, 'w') + rectS(LEN2, -6, LEN2 + T, W2 + 6, 'w');
-  b += lineS(-T, 0, U(RAIL_X), 0, 'thin') + lineS(U(RAIL_X), 0, U(RAIL_X), 100, 'rail') + lineS(U(RAIL_X), 0, LEN2, 0, 'dash');
+  b += lineS(-T, 0, U(RAIL_X), 0, 'thin') + lineS(U(RAIL_X), 0, U(RAIL_X), RAIL_H, 'rail') + lineS(U(RAIL_X), 0, LEN2, 0, 'dash');
   b += textS((U(RAIL_X) + LEN2) / 2, 70, 'второй свет', 'sub', fs * .6) + textS((U(RAIL_X) + LEN2) / 2, 70 - fs * .8, 'и лестница', 'sub', fs * .6);
   b += rectS(U(STORE_X + STORE_T), 0, U(STORE_X), W2, 'w');
   for (const c of CURTAINS) if (c.floor === 2) b += lineS(U(c.x - c.gap), 0, U(c.x - c.gap), W2, 'curt');
   for (const bm of [...BEAMS, ...STORE_BEAMS]) b += rectS(U(bm.x1), BEAM_Z, U(bm.x0), W2, 'dash');
   b += `<circle class="vglass" cx="${r1(U(wx))}" cy="${r1(-P.winC)}" r="${r1(r)}"/>` + textS(U(wx), P.winC, `окно Ø ${P.winD}`, 'sub', fs * .55);
   const rd = D.radiator;
-  if (rd) b += rectS(U(wx + rd.fromWindowCenter + rd.width), 8, U(wx + rd.fromWindowCenter), 58, 'eq') + textS(U(wx + rd.fromWindowCenter + rd.width / 2), 33, 'радиатор', 'sub', fs * .45);
+  if (rd) b += rectS(U(wx + rd.fromWindowCenter + rd.width), rd.fromFloor, U(wx + rd.fromWindowCenter), rd.fromFloor + rd.height, 'eq') +
+    textS(U(wx + rd.fromWindowCenter + rd.width / 2), rd.fromFloor + rd.height / 2, 'радиатор', 'sub', fs * .45);
   // мебель и оборудование у стены
   for (const f of FURNITURE) if (f.floor === 2 && f.y - (f.rot % 180 ? f.w : f.d) / 2 < 25 && f.type !== 'shelf') {
     const w = f.rot % 180 ? f.d : f.w;
@@ -699,7 +702,7 @@ export function wall2Front(){
   const tv = EQUIPMENT.find(e => e.floor === 2 && e.kind === 'tv' && e.wall === 'front');
   if (tv) {
     const u0 = U(tv.x + tv.w / 2), u1 = U(tv.x - tv.w / 2);
-    b += rectS(u0, tv.z0, u1, tv.z0 + tv.h, 'tvR') + textS((u0 + u1) / 2, tv.z0 + tv.h - fs * .8, `${tv.id} · ТВ 55″`, 'lbl in', fs * .5);
+    b += rectS(u0, tv.z0, u1, tv.z0 + tv.h, 'tvR') + textS((u0 + u1) / 2, tv.z0 + tv.h - fs * .8, `${tv.id} · ТВ ≈${(tv.name.match(/\d+″/) || [''])[0]}`, 'lbl in', fs * .5);   // диагональ ещё выбирается
     b += dimS(u0, tv.z0, u1, tv.z0, -fs * .7, dec(tv.w), fs * .6) + dimS(u0, 0, u0, tv.z0, fs * .9, dec(tv.z0), fs * .6);
   }
   for (const l of LIGHTS_ALL) if (l.floor === 2 && l.kind === 'cove' && l.y < 20) b += lineS(U(l.x1), l.z, U(l.x0), l.z, 'cove') + textS(U((l.x0 + l.x1) / 2) + 110, l.z + fs * .7, `${l.id} — оранжевая лента`, 'ltT', fs * .5);
@@ -709,7 +712,7 @@ export function wall2Front(){
   }
   const socks = SOCKETS.filter(s => s.floor === 2 && s.y <= 6 && (!s.mount || s.mount === 'wall'));
   for (const s of socks) b += sockE(U(s.x), s, fs, s.z > 150 ? -1 : 1);
-  b += marksS(xm, [[0, '±0,000 пол 2 этажа'], [P.winC, `${hz(P.winC)} центр окна`], ...socks.map(s => [s.z, `${hz(s.z)} ${s.id}`]),
+  b += marksS(xm, [[0, '±0,000 пол 2 этажа'], [P.winC, `≈${hz(P.winC)} центр окна`], ...socks.map(s => [s.z, `${hz(s.z)} ${s.id}`]),
     ...(tv ? [[tv.z0, `${hz(tv.z0)} низ ТВ`], [tv.z0 + tv.h, `${hz(tv.z0 + tv.h)} верх ТВ`]] : []), [210, '+2,100 кабели'], [W2, `${hz(W2)} верх стены, лента`]], fs);
   b += chainS([0, LEN2, U(STORE_X), U(RAIL_X), U(wx), ...(tv ? [U(tv.x + tv.w / 2), U(tv.x - tv.w / 2)] : []), ...socks.map(s => U(s.x))], 0, -fs * 1.5, fs * .62);
   b += dimS(0, 0, LEN2, 0, -fs * 3.2, dec(LEN2), fs * .7);
@@ -744,9 +747,9 @@ export function wall2Back(){
     if (a[1] >= 436 && c[1] >= 436) b += lineS(a[0], a[2], c[0], c[2], PIPE_CLS[p.sys]);
   }
   for (const p of PIPES) if (p.floor === 1 && p.points.some(q => q[2] > H1)) { const q = p.points.find(t => t[2] > H1); b += lineS(q[0], q[2] - H1, q[0], zL, PIPE_CLS[p.sys]); }
-  b += textS(SW + 10, 14 + fs * .9, 'В1 и К1н — в коробе над маршем и площадкой', 'pNote', fs * .5, { anchor: 'start' });
-  b += dimS(SW / 2, zL, SW / 2, 6, 0, cm(6 - zL), fs * .6);
-  b += textS(22, zL / 2, 'опуск на 1 этаж', 'pNote', fs * .45, { rot: -90 });
+  b += textS(SW + 10, 14 + fs * .9, 'В1 и К1Н — в коробе над маршем и площадкой', 'pNote', fs * .5, { anchor: 'start' });
+  b += dimS(SW / 2, zL, SW / 2, 6, 0, cm(6 - zL), fs * .6, true);   // отметка площадки — расчёт по числу ступеней, не замер
+  b += textS(22, zL / 2, 'В1 ↓, К1Н ↑', 'pNote', fs * .45, { rot: -90 });
   // электрика
   for (const l of LIGHTS_ALL) if (l.floor === 2 && l.kind === 'cove' && l.y > 400) b += lineS(l.x0, l.z, l.x1, l.z, 'cove') + textS((l.x0 + l.x1) / 2 - 110, l.z + fs * .7, `${l.id} — оранжевая лента`, 'ltT', fs * .5);
   for (const l of ELEC_LINES) if (l.floor === 2) for (let i = 1; i < l.points.length; i++) {
@@ -755,7 +758,7 @@ export function wall2Back(){
   }
   const socks = SOCKETS.filter(s => s.floor === 2 && s.y >= DEPTH2 - 6 && (!s.mount || s.mount === 'wall'));
   for (const s of socks) b += sockE(s.x, s, fs, 1);
-  b += marksS(xm, [[zL, `${hz(zL)} площадка`], [0, '±0,000 пол 2 этажа'], [8, '+0,060 К1н · +0,100 В1'], ...[...new Set(socks.map(s => s.z))].map(z => [z, `${hz(z)} розетки`]),
+  b += marksS(xm, [[zL, `≈${hz(zL)} площадка`], [0, '±0,000 пол 2 этажа'], [8, '+0,060 К1Н · +0,100 В1'], ...[...new Set(socks.map(s => s.z))].map(z => [z, `${hz(z)} розетки`]),
     [210, '+2,100 кабели'], [W2, `${hz(W2)} верх стены, лента`]], fs);
   b += chainS([0, SW, W1, STORE_X, LEN2, ...socks.map(s => s.x), ...FIXTURES.filter(f => f.floor === 2 && f.type === 'washbasin').map(f => f.x)], zL, -fs * 1.4, fs * .62);
   b += dimS(0, zL, LEN2, zL, -fs * 3.1, dec(LEN2), fs * .7);
@@ -776,7 +779,7 @@ export function wall2Left(){
   if (vis.length) b += plineS([...vis, [LOW_L, LAND_Z - H1], [DEPTH2, LAND_Z - H1]], 'tr');
   b += textS((LOW_L + DEPTH2) / 2, LAND_Z - H1 + fs * .7, 'площадка', 'sub', fs * .55) + textS(LOW_L - 150, LAND_Z - H1 + fs * .2, 'нижний марш', 'sub', fs * .55);
   b += lineS(0, 0, DEPTH2, 0, 'dash') + textS(8, fs * .6, 'уровень пола 2 этажа', 'sub', fs * .55, { anchor: 'start' });
-  b += lineS(0, 100, FLIGHT_Y, 100, 'rail') + textS(FLIGHT_Y - 4, 100 - fs * .65, 'верх перил второго света +1,000 (перед стеной)', 'sub', fs * .55, { anchor: 'end' });
+  b += lineS(0, RAIL_H, FLIGHT_Y, RAIL_H, 'rail') + textS(FLIGHT_Y - 4, RAIL_H - fs * .65, `верх перил второго света ≈${hz(RAIL_H)} (оценка, перед стеной)`, 'sub', fs * .55, { anchor: 'end' });
   const ne = EQUIPMENT.find(e => e.kind === 'neon' && e.wall === 'left');
   if (ne) {
     const u0 = ne.y - ne.w / 2, u1 = ne.y + ne.w / 2, lh = ne.h / ne.lines.length;
@@ -795,7 +798,7 @@ export function wall2Left(){
   for (const s of socks) b += sockE(s.y, s, fs, -1);
   const rt = ELEC_LINES.find(l => /стояк/.test(l.group));
   if (rt) b += textS(rt.points[0][1] - fs * .7, -55, 'кабели с 1 этажа', 'sub', fs * .5, { rot: -90 });
-  b += marksS(xm, [[LAND_Z - H1, `${hz(LAND_Z - H1)} площадка`], [0, '±0,000 пол 2 этажа'], [100, '+1,000 верх перил'], ...(ne ? [[ne.z0, `${hz(ne.z0)} низ надписи`], [ne.z0 + ne.h, `${hz(ne.z0 + ne.h)} верх надписи`]] : []),
+  b += marksS(xm, [[LAND_Z - H1, `≈${hz(LAND_Z - H1)} площадка`], [0, '±0,000 пол 2 этажа'], [RAIL_H, `≈${hz(RAIL_H)} верх перил`], ...(ne ? [[ne.z0, `${hz(ne.z0)} низ надписи`], [ne.z0 + ne.h, `${hz(ne.z0 + ne.h)} верх надписи`]] : []),
     ...socks.map(s => [s.z, `${hz(s.z)} ${s.id}`]), [210, '+2,100 кабели'], [W2, `${hz(W2)} верх стены`]], fs);
   b += chainS([0, DEPTH2, ...(ne ? [ne.y - ne.w / 2, ne.y + ne.w / 2] : []), ...socks.map(s => s.y), FLIGHT_Y], zB, -fs * 1.4, fs * .7);
   return svgDoc('w2l', ...box, fs, b, 'Развёртка левой стены 2 этажа над лестницей');

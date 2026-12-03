@@ -7,8 +7,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { D, T, SLAB, W1, L1, H1, VEST_X0, VEST_X1, VEST_D, VEST_CX, DOOR_U0, DOOR_U1, TRANSOM, ENTRY_H, FRAME, FACADE_Y, F1, back1, SW, R, RISERS, LOW_N, LOW_L,
   UP_N, D2, LAND_Z, WIND_N, WIND_Y, STR_N, D1S, FLIGHT_Y, partTop, windPoly, W2, LEN2, DEPTH2, STORE_X, STORE_Y, RAIL_X,
-  slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
-  BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt } from './geometry.js';
+  slabPoly, P, DEFAULTS, clampP, buildSpec, AREA1, AREA2, AREA_STORE, AREA_WC, FREE1, VOID, m2, cm, U_LOW, U_HIGH,
+  BEAMS, STORE_BEAMS, BEAM_Z, ceilAt, STAIR_T, Y_CUT, soffitAt, RAIL_H, STAIR_RAIL_H } from './geometry.js';
 import { EYE, SPOTS, tryMove, CATS, hiddenCats } from './walk-zones.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
@@ -35,7 +35,7 @@ function renderFacts(){
     null,
     ['Зал 2 этажа вдоль фасада', `${cm(LEN2 - RAIL_X)} × ${DEPTH2}`],
     ['Вдоль задней стены', `${D.floor2.backFromStair}`],
-    ['Зал без склада', `≈ ${m2(AREA2 - AREA_STORE)} м²`],
+    ['Зал без склада и санузла', `≈ ${m2(AREA2 - AREA_STORE - AREA_WC)} м²`],
     ['Склад', `${D.store.alongFacade} × ${STORE_Y}`],
     ['Высота склада', `${D.store.heightHigh} / ${D.store.heightLow}`],
     ['Второй свет', `${cm(VOID.w)} × ${cm(VOID.d)}`],
@@ -47,7 +47,7 @@ function renderFacts(){
     ['Ступени (расчёт)', `${RISERS} × ${R.toFixed(1).replace('.', ',')}`],
     null,
     ...ELEC_POINTS.filter(p => p.type === 'panel').map(p => [p.name || p.id, `${p.floor} этаж, под лестницей`]),
-    ...FIXTURES.filter(f => f.type === 'riser').map(f => [f.name || f.id, `${f.floor} этаж, конец прохода`]),
+    ...FIXTURES.filter(f => f.type === 'riser').map(f => [f.name || f.id, `${f.floor} этаж, в санузле`]),
   ];
   $('facts').innerHTML = rows.map(r => r ? `<dt>${r[0]}</dt><dd>${r[1]}</dd>` : '<div class="sep"></div>').join('');
   $('kpi-1').textContent = `${m2(AREA1)} м²`;
@@ -187,7 +187,7 @@ function beam(p0,p1,w,h,m,parent){
   parent.add(mesh);
   return mesh;
 }
-function railing(p0,p1,parent,H=95){
+function railing(p0,p1,parent,H=STAIR_RAIL_H){
   const L = Math.hypot(p1[0]-p0[0], p1[1]-p0[1]), n = Math.max(1, Math.ceil(L/110));
   for (let i = 0; i <= n; i++) {
     const t = i/n, x = p0[0]+(p1[0]-p0[0])*t, y = p0[1]+(p1[1]-p0[1])*t, z = p0[2]+(p1[2]-p0[2])*t;
@@ -326,7 +326,7 @@ function buildScene(){
     g2.add(mesh);
   };
   BEAMS.forEach(ceilBeam); STORE_BEAMS.forEach(ceilBeam);
-  railing([RAIL_X, 2, H1], [RAIL_X, FLIGHT_Y, H1], g2, 100);
+  railing([RAIL_X, 2, H1], [RAIL_X, FLIGHT_Y, H1], g2, RAIL_H);
   box(RAIL_X-2, RAIL_X, 0, FLIGHT_Y, H1-SLAB, H1, mat.red, g2, { edges:false });
   const wx = sp.wx, r = P.winD/2, wz = H1 + P.winC;
   const glass = new THREE.Mesh(new THREE.CircleGeometry(r*S, 48), mat.glass);
@@ -836,7 +836,7 @@ function renderBarList(){
     const conn = [c.power ? `${dec(c.power)} кВт${c.voltage === 380 ? ', 380 В' : ''}` : '', c.water ? 'вода' : '', c.drain ? 'слив' : ''].filter(Boolean).join(', ');
     rows.push(`<li><b>${c.id}</b> ${c.name} — на ${c.on} (${on}), ${c.w} × ${c.d}${conn ? ` · ${conn}` : ''}</li>`);
   }
-  rows.push(`<li><b>Итого 1 этаж:</b> ${dec(LOAD1.kw)} кВт${LOAD1.v380.length ? `, 380 В — ${LOAD1.v380.join(', ').toLowerCase()}` : ''}; воды — ${LOAD1.water} точек, слива — ${LOAD1.drain}${est('сверить с выделенной мощностью')}</li>`);
+  rows.push(`<li><b>Итого техника бара:</b> ${dec(LOAD1.kw)} кВт${LOAD1.v380.length ? `, 380 В — ${LOAD1.v380.join(', ').toLowerCase()}` : ''}; воды — ${LOAD1.water} точек, слива — ${LOAD1.drain}${est('сверить с выделенной мощностью')}</li>`);
   const sc = g.screen;
   rows.push(`<li><b>LED-экран</b> на фасаде под кассой — ${sc.cols}×${sc.rows} модуля ${sc.module.w}×${sc.module.h}, всего ${sc.w}×${sc.h}${est('положение примерное')}</li>`);
   if (g.passLeft < 60) rows.push(`<li><b>Проход за стойку</b> слева, между стойкой и лестницей, — всего ${cm(g.passLeft)}${est('решить')}</li>`);
