@@ -18,6 +18,7 @@ import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS, finishes as FINISHES } from '../data/otdelka.js';
 import { buildInterior } from './interior3d.js';
+import { INFO } from './info.js';
 
 const $ = id => document.getElementById(id);
 const S = 0.01;   // см → м для 3D
@@ -40,7 +41,7 @@ function renderFacts(){
     ['Второй свет', `${cm(VOID.w)} × ${cm(VOID.d)}`],
     ['Потолок 2 этажа: низ / углубление', `${W2} / ${P.ceil}`],
     ['Низ балок 2 этажа', `${BEAM_Z}`],
-    ['Круглое окно ⌀ / от перил до края', `${P.winD} / ${Math.round(P.winX - P.winD/2)}`],
+    ['Круглое окно Ø / от перил до края', `${P.winD} / ${Math.round(P.winX - P.winD/2)}`],
     null,
     ['Ширина марша', `${SW}`],
     ['Ступени (расчёт)', `${RISERS} × ${R.toFixed(1).replace('.', ',')}`],
@@ -348,7 +349,7 @@ function buildScene(){
     const g = p.floor === 2 ? g2 : g1, z0 = p.floor === 2 ? H1 : 0;
     // светильники, розетки, кабели, трубы, телевизоры, вывеска — js/eng3d.js (через interior3d.js)
     if (p.type !== 'panel') continue;
-    box(p.x, p.x + (p.d || 15), p.y - p.w/2, p.y + p.w/2, z0 + p.z - p.h/2, z0 + p.z + p.h/2, mat.panel, g);
+    box(p.x, p.x + (p.d || 15), p.y - p.w/2, p.y + p.w/2, z0 + p.z - p.h/2, z0 + p.z + p.h/2, mat.panel, g).userData.info = INFO.panel();
     label(p.name || p.id, [p.x + 25, p.y, z0 + p.z + p.h/2 + 15], g);
   }
   for (const f of FIXTURES) {
@@ -497,6 +498,7 @@ function enterFP(spot = 'entry'){
   document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('on'));
 }
 function exitFP(){
+  showInfo(null);
   if (!fp.on) return;
   fp.on = false; fp.keys.clear(); fp.joy.x = fp.joy.y = 0; fp.drag = null;
   publishState(true);
@@ -508,6 +510,37 @@ function exitFP(){
   document.body.classList.remove('walking'); setImmersive(false);
   wrap.classList.remove('fp'); $('fp-hud').hidden = true; $('v-walk').textContent = 'Пройтись внутри';
   goTo('overview');
+}
+/* карточка предмета: луч из центра экрана; ближайшая видимая поверхность — предмет с карточкой или стена */
+const pickRay = new THREE.Raycaster(); pickRay.far = 7;
+const pickC = new THREE.Vector2(0, 0);
+let pickT = 0, pickInfo = null;
+function showInfo(info){
+  if (info === pickInfo) return;
+  pickInfo = info;
+  const el = $('fp-info');
+  if (!info) { el.hidden = true; return; }
+  el.replaceChildren();
+  const h = document.createElement('b'); h.textContent = info.title; el.append(h);
+  for (const [k, v] of info.rows) {
+    const row = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = k; b.textContent = v; row.append(a, b); el.append(row);
+  }
+  el.hidden = false;
+}
+function updatePick(now){
+  if (now - pickT < 150 || !bld) return; pickT = now;
+  pickRay.setFromCamera(pickC, camera);
+  let info = null;
+  for (const h of pickRay.intersectObject(bld, true)) {
+    if (h.object.isLine || h.object.isPoints) continue;                // рёбра и линии не считаем
+    let vis = true, inf = null;
+    for (let o = h.object; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (!inf && o.userData.info) inf = o.userData.info; }
+    if (!vis) continue;                                                // скрытые группы не мешают
+    if (h.object.material && h.object.material.transparent && !inf) continue;   // сквозь стекло без карточки смотрим дальше
+    info = inf; break;
+  }
+  showInfo(info);
 }
 function updateFP(dt){
   const has = c => fp.keys.has(c);
@@ -739,7 +772,7 @@ renderer.setAnimationLoop(now => {
   const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
   tickOthers(dt); publishState(false);
   if ($('view-model').hidden) return;
-  if (fp.on) updateFP(dt);
+  if (fp.on) { updateFP(dt); updatePick(now); }
   else {
     if (tween) {
       const k = Math.min(1, (now - tween.t0)/tween.dur), e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2;
@@ -778,7 +811,7 @@ function renderF2List(){
     + `${f.type === 'shelf' || !f.model && f.type !== 'shelf' ? est(f.type === 'shelf' ? 'оценка' : 'модель не выбрана') : ''}</li>`);
   for (const e of EQUIPMENT) if (e.floor === 2 && e.d) rows.push(`<li><b>${e.name}</b> ${e.note || ''} — ${e.w} × ${e.d}${est('размер примерный')}</li>`);
   rows.push(`<li><b>Подушка в круглом окне</b> — чтобы сидеть на окне</li>`);
-  for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа. Вход ${p.entry || '— уточнить'}</li>`);
+  for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа. ${p.entry ? p.entry[0].toUpperCase() + p.entry.slice(1) : 'Вход — уточнить'}</li>`);
   for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}</li>`);
   rows.push(`<li><b>Диваны и кресла у задней стены</b> — в 10 см от неё: за ними трасса воды и канализации</li>`);
   $('f2-list').innerHTML = rows.join('');

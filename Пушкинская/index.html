@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612030303">
+<link rel="stylesheet" href="css/style.css?v=202612030435">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -53,7 +53,7 @@
             <label><input type="checkbox" id="t-floor2" checked> 2 этаж</label>
             <label><input type="checkbox" id="t-cut" checked> Убирать стены перед камерой</label>
             <label><input type="checkbox" id="t-ghost" checked> Соседнее помещение</label>
-            <label><input type="checkbox" id="t-labels" checked> Подписи</label>
+            <label><input type="checkbox" id="t-labels"> Подписи</label>
             <label><input type="checkbox" id="t-measure"> Рулетка</label>
           </div>
           <div class="seg cats" id="cats" role="group" aria-label="Мебель и оборудование: показать или убрать"></div>
@@ -68,6 +68,7 @@
           </div>
           <div id="fp-hud" class="fp-hud" hidden>
             <div class="fp-cross"></div>
+            <div class="fp-info" id="fp-info" hidden></div>
             <div class="fp-top">
               <div class="fp-btns">
                 <button type="button" data-spot="street"><span class="lg">На улицу</span><span class="sm">Улица</span></button>
@@ -78,8 +79,8 @@
               </div>
             </div>
             <div class="fp-help">
-              <span class="mouse-only">W A S D — идти · стрелки — идти и поворачивать · Shift — быстрее · мышь — осмотреться (клик по сцене захватывает мышь, Esc отпускает)</span>
-              <span class="touch-only">Джойстик слева — идти · проведите пальцем по экрану — осмотреться</span>
+              <span class="mouse-only">W A S D — идти · стрелки — идти и поворачивать · Shift — быстрее · мышь — осмотреться (клик по сцене захватывает мышь, Esc отпускает) · наведите точку на предмет — появится его карточка</span>
+              <span class="touch-only">Джойстик слева — идти · проведите пальцем по экрану — осмотреться · наведите точку на предмет — появится карточка</span>
             </div>
             <div class="fp-bar">
               <span class="fp-where" id="fp-where">1 этаж</span>
@@ -112,7 +113,7 @@
         <p class="cap">Гостевой бар <span>вид со стороны гостей · сетка 50 см</span></p>
         <div class="sheet" id="svg-bar-front"></div>
         <ul class="list plain bar-list" id="bar-list"></ul>
-        <p class="hint">Сверху — вид сверху, вход внизу. Голубые прямоугольники — оборудование у задней стены слева направо, у каждого подписаны размер и высота; мойка стоит боком, чаша со стороны бариста. Оранжевое — гостевой бар: столешница, оранжевая линия — подсветка под свесом, справа витрина. Ниже — та же стойка спереди, глазами гостя: металлический лист, LED-экран из модулей, столешница, витрина. Оранжевые цифры — пока оценка. Серый пунктир — край лестницы над головой. ЩР — электрощит на левой стене. 3D бара появится после того, как схема будет согласована.</p>
+        <p class="hint">Сверху — вид сверху, вход внизу. Голубые прямоугольники — оборудование у задней стены слева направо, у каждого подписаны размер и высота; мойка стоит боком, чаша со стороны бариста. Оранжевое — гостевой бар: столешница, оранжевая линия — подсветка под свесом, справа витрина. Ниже — та же стойка спереди, глазами гостя: металлический лист, LED-экран из модулей, столешница, витрина. Оранжевые цифры — пока оценка. Серый пунктир — край лестницы над головой. ЩР — электрощит на левой стене.</p>
       </section>
 
       <section id="view-plan-2" role="tabpanel" aria-labelledby="tab-plan-2" hidden>
@@ -170,8 +171,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030303","./js/eng3d.js":"./js/eng3d.js?v=202612030303","./js/engineering.js":"./js/engineering.js?v=202612030303","./js/geometry.js":"./js/geometry.js?v=202612030303","./js/interior3d.js":"./js/interior3d.js?v=202612030303","./js/plans.js":"./js/plans.js?v=202612030303","./js/sheets.js":"./js/sheets.js?v=202612030303","./js/walk-zones.js":"./js/walk-zones.js?v=202612030303","./data/elektrika.js":"./data/elektrika.js?v=202612030303","./data/mebel.js":"./data/mebel.js?v=202612030303","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030303","./data/otdelka.js":"./data/otdelka.js?v=202612030303","./data/razmery.js":"./data/razmery.js?v=202612030303","./data/santehnika.js":"./data/santehnika.js?v=202612030303"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612030435","./js/eng3d.js":"./js/eng3d.js?v=202612030435","./js/engineering.js":"./js/engineering.js?v=202612030435","./js/geometry.js":"./js/geometry.js?v=202612030435","./js/info.js":"./js/info.js?v=202612030435","./js/interior3d.js":"./js/interior3d.js?v=202612030435","./js/plans.js":"./js/plans.js?v=202612030435","./js/sheets.js":"./js/sheets.js?v=202612030435","./js/walk-zones.js":"./js/walk-zones.js?v=202612030435","./data/elektrika.js":"./data/elektrika.js?v=202612030435","./data/mebel.js":"./data/mebel.js?v=202612030435","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612030435","./data/otdelka.js":"./data/otdelka.js?v=202612030435","./data/razmery.js":"./data/razmery.js?v=202612030435","./data/santehnika.js":"./data/santehnika.js?v=202612030435"}}
 </script>
-<script type="module" src="js/app.js?v=202612030303"></script>
+<script type="module" src="js/app.js?v=202612030435"></script>
 </body>
 </html>

@@ -104,13 +104,34 @@ for (const s of E.SOCKETS) {
                                : s.x >= -1 && s.x <= G.LEN2 + 1 && s.y >= -1 && s.y <= G.back2(s.x) + 2;
   ok(inside, `${s.id}: розетка вне своего этажа (${s.x}, ${s.y})`);
 }
+for (const l of E.LIGHTS) ok(E.LIGHT_LINES.filter(x => x.lights.includes(l.id)).length === 1, `${l.id}: светильник должен быть ровно в одной световой линии`);
+for (const l of E.LIGHT_LINES) ok(E.SWITCHES.some(s => s.id === l.sw) && l.lights.every(id => E.LIGHTS.some(x => x.id === id)), `${l.id}: нет выключателя ${l.sw} или светильника из списка`);
 ok(!E.UNROUTED.length, `розетки без пути по трассам кабеля: ${E.UNROUTED.join(', ')}`);
+// спецификация и кабельный журнал сходятся с расчётом
+ok(Object.values(E.OUTLET_SPEC).reduce((a, b) => a + b, 0) === E.TOTAL.outlets, `гнёзда по строкам спецификации (${JSON.stringify(E.OUTLET_SPEC)}) не дают в сумме ${E.TOTAL.outlets}`);
+ok(E.JOURNAL.reduce((a, r) => a + r.lenM, 0) === E.TOTAL.cableM, 'кабельный журнал: сумма длин не равна общей длине кабеля');
+for (const p of E.PHASES) ok(Math.abs(p.amps - E.GROUPS.filter(g => g.phase === p.phase).reduce((a, g) => a + g.ampsDemand, 0)) < 0.06, `фаза ${p.phase}: ток не равен сумме токов групп`);
+// розетки на одной стене и высоте не накладываются; у правой стены розетка не попадает в объём витрины
+const wallKey = q => q.y >= (q.floor === 1 ? G.back1(q.x) : G.DEPTH2) - 6 ? 'back' : q.y <= 6 && q.y >= -1 ? 'front' : q.x <= 6 ? 'left' : q.x >= (q.floor === 1 ? G.W1 : G.LEN2) - 6 ? 'right' : null;
+const wallSocks = E.SOCKETS.filter(q => (!q.mount || q.mount === 'wall') && wallKey(q));
+for (let i = 0; i < wallSocks.length; i++) for (let j = i + 1; j < wallSocks.length; j++) {
+  const a = wallSocks[i], c = wallSocks[j];
+  if (a.floor !== c.floor || wallKey(a) !== wallKey(c) || Math.abs(a.z - c.z) > 7) continue;
+  const along = q => wallKey(q) === 'back' || wallKey(q) === 'front' ? q.x : q.y;
+  ok(Math.abs(along(a) - along(c)) >= ((a.n || 1) + (c.n || 1)) * 3.5 + 2, `${a.id} и ${c.id}: блоки розеток накладываются на стене`);
+}
+for (const q of E.SOCKETS) if (q.floor === 1 && wallKey(q) === 'right' && q.z < GB.vit.legs + GB.vit.h)
+  ok(q.y + (q.n || 1) * 3.5 < GB.vit.y0 || q.y - (q.n || 1) * 3.5 > GB.vit.y1, `${q.id}: розетка за корпусом витрины`);
+// кабель у левой стены под нижним маршем не проходит сквозь марш
+for (const l of E.lines) if (l.floor === 1) for (const q of l.points) if (q[0] < G.SW && q[1] > G.WIND_Y && q[1] < G.LOW_L)
+  ok(q[2] <= G.soffitAt(q[1]) - 5, `трасса «${l.group}»: точка (${q}) выше низа нижнего марша ${G.soffitAt(q[1]).toFixed(0)}`);
 console.log(`Электрика: Руст ${E.TOTAL.kw} кВт, Рр ${E.TOTAL.demand} из ${E.TOTAL.limit} кВт; фазы ${E.PHASES.map(p => `${p.phase} ${p.demand}`).join(', ')}; гнёзд ${E.TOTAL.outlets} (запасных ${E.TOTAL.spares}); провода ${E.TOTAL.cableM} м`);
 
 for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest],
   ['ЭО 1 этажа', () => SH.elecPlan(1, 'eo')], ['ЭО 2 этажа', () => SH.elecPlan(2, 'eo')], ['ЭМ 1 этажа', () => SH.elecPlan(1, 'em')], ['ЭМ 2 этажа', () => SH.elecPlan(2, 'em')],
   ['однолинейная схема', SH.singleLine], ['ВК 1 этажа', SH.vkPlan1], ['ВК 2 этажа', SH.vkPlan2], ['развёртка бара', SH.barWall],
-  ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', SH.furnSheet], ['вход и вывеска', SH.facadeSign], ['узел фрамуги', SH.transomNode]]) {
+  ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', () => SH.furnSheet('seats')], ['стеллаж и столы', () => SH.furnSheet('work')], ['вход и вывеска', SH.facadeSign], ['узел фрамуги', SH.transomNode],
+  ['правая стена 1 этажа', SH.wallRight1], ['стена фасада 2 этажа', SH.wall2Front], ['задняя стена 2 этажа', SH.wall2Back], ['левая стена 2 этажа', SH.wall2Left], ['расстановка мебели 2 этажа', SH.furnPlan2]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }

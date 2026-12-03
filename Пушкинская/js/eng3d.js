@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight, VEST_X0, VEST_D, T, DOOR_U0, DOOR_U1, TRANSOM } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
-import { CABLES, laneOf } from './engineering.js';
+import { CABLES, laneOf, SOCKETS } from './engineering.js';
+import { INFO } from './info.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 
@@ -60,18 +61,6 @@ const queueMat = (vertical) => vertical ? canvasMat(276, 480, (g, w, h) => {   /
   ['17', '18', '21'].forEach((n, i) => { g.fillStyle = '#d8d6d0'; g.fillText(n, 30, 112 + i * 56); });
   ['14', '15'].forEach((n, i) => { g.fillStyle = '#ffb066'; g.fillText(n, w / 2 + 24, 112 + i * 56); });
 }, .9);
-/* большой телевизор зала 2 этажа: «биржевое табло» кофе */
-const boardMat = () => canvasMat(960, 540, (g, w, h) => {
-  g.fillStyle = '#0d0e10'; g.fillRect(0, 0, w, h);
-  g.fillStyle = '#ff7a1a'; g.font = '700 64px sans-serif'; g.fillText('Coffee Exchange', 40, 90);
-  g.fillStyle = '#9aa1a6'; g.font = '28px sans-serif'; g.fillText('курс напитков сегодня', 44, 136);
-  [['Эспрессо', 190, '+2,1%'], ['Капучино', 260, '+3,4%'], ['Латте', 280, '−0,8%'], ['Раф', 320, '+1,2%'], ['Матча', 340, '+5,0%']].forEach(([n, p, d], i) => {
-    const y = 210 + i * 64; g.fillStyle = '#eceae4'; g.font = '36px sans-serif'; g.fillText(n, 44, y);
-    g.fillText(`${p} ₽`, 420, y); g.fillStyle = d.startsWith('−') ? '#e05a4f' : '#5fd17a'; g.fillText(d, 620, y);
-  });
-  g.strokeStyle = '#ff7a1a'; g.lineWidth = 5; g.beginPath(); g.moveTo(760, 480);
-  [[790, 440], [820, 456], [850, 380], [880, 400], [920, 300]].forEach(([x, y]) => g.lineTo(x, y)); g.stroke();
-}, 1);
 /* объёмные световые буквы: только буквы, без короба — фон прозрачный */
 function lettersMat(lines, color){
   const c = document.createElement('canvas'); c.width = 1024; c.height = 410;
@@ -99,13 +88,14 @@ const transomMat = () => canvasMat(512, 128, (g, w, h) => {
 }, 1.2);
 
 /* отрезок-цилиндр между двумя точками (в см плана) */
+const sub = (parent, info) => { const g = new THREE.Group(); g.userData.info = info; parent.add(g); return g; };   // группа с карточкой предмета
 function seg(parent, a, b, r, m, radial = 8){
   const A = v3(...a), B = v3(...b), L = A.distanceTo(B);
-  if (L < 1e-4) return;
+  if (L < 1e-4) return null;
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r * S, r * S, L, radial), m);
   mesh.position.copy(A).add(B).multiplyScalar(.5);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
-  parent.add(mesh);
+  parent.add(mesh); return mesh;
 }
 function boxAt(parent, x0, x1, y0, y1, z0, z1, m){
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.1, x1 - x0) * S, Math.max(.1, z1 - z0) * S, Math.max(.1, y1 - y0) * S), m);
@@ -138,7 +128,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
 
   /* ---- свет: светятся все; источники света — только у потолочных, подвесов и линейных (телефоны) ---- */
   for (const p of ELEC_POINTS) if (p.type === 'light') {
-    const g = F(p.floor);
+    const g = sub(F(p.floor), INFO.light(p));
     if (p.kind === 'cove') {
       const z = H1 + p.z, y = p.y < 100 ? p.y + 1 : p.y - 1;
       boxAt(g, p.x0, p.x1, y - 1, y + 1, z - 1.5, z + 1.5, MAT.cove);
@@ -183,7 +173,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
 
   /* ---- розетки и выключатели ---- */
   for (const p of ELEC_POINTS) if (p.type === 'socket' || p.type === 'switch') {
-    const g = EL(p.floor), z = zW(p.floor, p.z), n = wallNormal(p);
+    const g = sub(EL(p.floor), p.type === 'switch' ? INFO.sw(p) : INFO.socket(SOCKETS.find(q => q.id === p.id) || p)), z = zW(p.floor, p.z), n = wallNormal(p);
     const m = p.kind === 'power' ? MAT.socketP : p.ip44 || p.mount === 'outside' ? MAT.socketW : MAT.socket;
     if (p.type === 'switch') {
       const w = 8 + (p.keys - 1) * 7;
@@ -208,23 +198,23 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   const flOf = (a, b) => Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1;
   const WR = fl => fl === 2 ? C2('wires') : C1('wires');      // провода — своя кнопка, по умолчанию скрыты
   const tanAt = (x, y, fl) => { const n = wallNormal({ x, y, floor: fl }); return n ? [-n[1], n[0]] : [1, 0]; };
-  const cab = (A, B, fl) => {
+  const cab = (A, B, fl, c) => {
     const k = [A, B].map(q => q.map(v => Math.round(v * 2)).join(',')).sort().join('|');
     if (done.has(k)) return; done.add(k);
-    seg(WR(fl), A, B, .45, MAT.wire, 6);
+    const cm = seg(WR(fl), A, B, .45, MAT.wire, 6); if (cm) cm.userData.info = INFO.cable(c);
     const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), nI = Math.floor(L / 45);
     for (let i = 1; i < nI; i++) insPos[fl - 1].push([A[0] + (B[0] - A[0]) * i / nI, A[1] + (B[1] - A[1]) * i / nI, A[2] + (B[2] - A[2]) * i / nI]);
   };
   for (const c of CABLES) for (const p of c.paths) {
     let prev = null;
     for (let i = 1; i < p.length; i++) {
-      const a = p[i - 1], b = p[i], fl = flOf(a, b), [lane] = laneOf(a, b, c.group);
+      const a = p[i - 1], b = p[i], fl = flOf(a, b), [lane] = laneOf(a, b, c.id || c.group);
       const vert = Math.hypot(b[0] - a[0], b[1] - a[1]) < 1;
       const t = vert ? tanAt(a[0], a[1], fl) : null;
       const off = vert ? [t[0] * lane * 2.5, t[1] * lane * 2.5, 0] : [0, 0, -lane * 2.5];   // ряды кабелей через 2,5 см
       const A = [a[0] + off[0], a[1] + off[1], a[2] + off[2]], B = [b[0] + off[0], b[1] + off[1], b[2] + off[2]];
-      if (prev && Math.hypot(prev[0] - A[0], prev[1] - A[1], prev[2] - A[2]) > .5) cab(prev, A, fl);
-      cab(A, B, fl); prev = B;
+      if (prev && Math.hypot(prev[0] - A[0], prev[1] - A[1], prev[2] - A[2]) > .5) cab(prev, A, fl, c);
+      cab(A, B, fl, c); prev = B;
     }
   }
   for (const fl of [1, 2]) {
@@ -237,22 +227,22 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
 
   /* ---- трубы: В1 синяя, К1 серо-коричневая, К1н — напорная ---- */
   for (const p of PIPES) {
-    const g = VK(p.floor), pts = p.points.map(q => [q[0], q[1], p.floor === 2 ? q[2] + H1 : q[2]]);
+    const g = sub(VK(p.floor), INFO.pipe(p)), pts = p.points.map(q => [q[0], q[1], p.floor === 2 ? q[2] + H1 : q[2]]);
     const r = Math.max(1.1, p.d / 20), m = MAT[p.sys] || MAT['В1'];
     for (let i = 1; i < pts.length; i++) seg(g, pts[i - 1], pts[i], r, m, 10);
     for (const q of pts.slice(1, -1)) { const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15 * S, 10, 8), m); s.position.copy(v3(...q)); g.add(s); }
   }
   for (const f of FIXTURES) if (f.floor === 1 && f.w) {
-    const z0 = f.z0 || 0;
+    const z0 = f.z0 || 0, fg = sub(VK(1), INFO.fixture(f));
     if (f.type === 'pump') {
-      boxAt(VK(1), f.x - f.w / 2, f.x + f.w / 2, f.y - f.d / 2, f.y + f.d / 2, z0, z0 + f.h, MAT.pump);
+      boxAt(fg, f.x - f.w / 2, f.x + f.w / 2, f.y - f.d / 2, f.y + f.d / 2, z0, z0 + f.h, MAT.pump);
       labels.push({ floor: 1, cat: 'vk', text: 'Сололифт', pos: [f.x + 30, f.y - 40, z0 + 40], cls: 'soft' });
     } else {
       for (const dx of [-f.w / 3, 0, f.w / 3]) {
         const c = new THREE.Mesh(new THREE.CylinderGeometry(5.5 * S, 5.5 * S, (f.h - 6) * S, 16), MAT.filter);
-        c.position.copy(v3(f.x + dx, f.y, z0 + (f.h - 6) / 2)); VK(1).add(c);
+        c.position.copy(v3(f.x + dx, f.y, z0 + (f.h - 6) / 2)); fg.add(c);
       }
-      boxAt(VK(1), f.x - f.w / 2, f.x + f.w / 2, f.y - 3, f.y + 3, z0 + f.h - 6, z0 + f.h, MAT.pump);
+      boxAt(fg, f.x - f.w / 2, f.x + f.w / 2, f.y - 3, f.y + 3, z0 + f.h - 6, z0 + f.h, MAT.pump);
       labels.push({ floor: 1, cat: 'vk', text: 'Фильтр', pos: [f.x + 30, f.y - 30, z0 + f.h + 15], cls: 'soft' });
     }
   }
@@ -264,13 +254,13 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   let mi = 0;
   for (const e of EQUIPMENT) {
     if (e.kind === 'tv') {
-      const g = MD(e.floor), z0 = zW(e.floor, e.z0);
-      const scr = e.wall === 'front' ? boardMat() : e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat(e.vertical);
+      const g = sub(MD(e.floor), INFO.tv(e)), z0 = zW(e.floor, e.z0);
+      const scr = e.wall === 'front' ? queueMat(false) : e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat(e.vertical);   // 2 этаж — тоже очередь заказов
       if (e.wall === 'front') {                // на стене фасада, экраном в зал
         boxAt(g, e.x - e.w / 2, e.x + e.w / 2, 0, 4, z0, z0 + e.h, MAT.tvFrame);
         const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
         pl.rotation.y = Math.PI; pl.position.copy(v3(e.x, 4.05, z0 + e.h / 2)); g.add(pl);
-        labels.push({ floor: 2, cat: 'media', text: 'Телевизор 55″', pos: [e.x, 40, z0 + e.h + 15], cls: 'soft' });
+        labels.push({ floor: 2, cat: 'media', text: 'Телевизор 55″ — очередь', pos: [e.x, 40, z0 + e.h + 15], cls: 'soft' });
       } else if (e.wall !== 'right') {
         const yb = e.y ?? back1(e.x);
         boxAt(g, e.x - e.w / 2, e.x + e.w / 2, yb - 4, yb, z0, z0 + e.h, MAT.tvFrame);
@@ -283,12 +273,12 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       }
     }
     if (e.kind === 'sign') {                   // буквы на 4 см от стены, за ними — тонкая подложка-тень
-      const g = MD(1), z0 = e.z0, mat = lettersMat(e.lines || ['КОФЕ'], e.color || '#ff7a1a');
+      const g = sub(MD(1), INFO.sign(e)), z0 = e.z0, mat = lettersMat(e.lines || ['КОФЕ'], e.color || '#ff7a1a');
       for (const d of [4, 3.4]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat); pl.position.copy(v3(e.x, e.y - d, z0 + e.h / 2)); g.add(pl); }
       labels.push({ floor: 1, cat: 'media', text: 'Вывеска «Coffee Exchange»', pos: [e.x, e.y - 30, z0 + e.h + 25], cls: 'soft' });
     }
     if (e.kind === 'neon') {                   // неон на акриле: на стене (left — лицом +X) или перед шторой (лицом −X)
-      const g = MD(2), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a'), dir = e.wall === 'left' ? 1 : -1;
+      const g = sub(MD(2), INFO.sign(e)), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a'), dir = e.wall === 'left' ? 1 : -1;
       const px = e.wall === 'left' ? e.x + 4 : e.x;
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat);
       pl.rotation.y = dir * Math.PI / 2; pl.position.copy(v3(px, e.y, z0 + e.h / 2)); g.add(pl);
@@ -296,7 +286,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       labels.push({ floor: 2, cat: 'media', text: 'Неон «Coffee Exchange»', pos: [px + dir * 30, e.y, z0 + e.h + 22], cls: 'soft' });
     }
     if (e.kind === 'transom') {                // короб изнутри за стеклом фрамуги, держится на распорной штанге
-      const g = MD(1), W = e.cols * e.module.w, Hh = e.rows * e.module.h, yg = -VEST_D - T / 2, zc = TRANSOM.z0 + TRANSOM.h / 2;
+      const g = sub(MD(1), INFO.transom(e)), W = e.cols * e.module.w, Hh = e.rows * e.module.h, yg = -VEST_D - T / 2, zc = TRANSOM.z0 + TRANSOM.h / 2;
       const ys = yg + 1 + (e.gap || 2);
       boxAt(g, e.x - W / 2 - 2, e.x + W / 2 + 2, ys, ys + e.box, zc - Hh / 2 - 2, zc + Hh / 2 + 2, MAT.tvFrame);
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(W * S, Hh * S), transomMat());

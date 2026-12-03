@@ -2,7 +2,7 @@
    по трассам, падение напряжения. Без 3D — используется сайтом, альбомом документов (docs/) и тестом.
    Данные — data/elektrika.js и оборудование. Это оценка для обсуждения; группы, аппараты и сечения
    подтверждает проектировщик. */
-import { supply, groups, points, panel, panelInput, wiring, lines } from '../data/elektrika.js';
+import { supply, groups, points, panel, panelInput, wiring, lines, lightLines } from '../data/elektrika.js';
 import { barLine, counterTop, equipment } from '../data/oborudovanie.js';
 import { guestBar } from '../data/mebel.js';
 import { fixtures } from '../data/santehnika.js';
@@ -72,13 +72,16 @@ const nearest = p => {
 };
 const PANEL_P = [PANEL.x, PANEL.y, PANEL.z];
 const [P0, P0d] = nearest(PANEL_P);
-const DIST = new Map([[P0, 0]]), PREV = new Map();
-{ const todo = new Set([P0]);
+function dijkstra(src){                 // кратчайшие пути по трассам от узла src
+  const D = new Map([[src, 0]]), Pm = new Map(), todo = new Set([src]);
   while (todo.size) {
-    let u = null, du = Infinity; for (const k of todo) if (DIST.get(k) < du) { du = DIST.get(k); u = k; }
+    let u = null, du = Infinity; for (const k of todo) if (D.get(k) < du) { du = D.get(k); u = k; }
     todo.delete(u);
-    for (const [v, w] of ADJ.get(u)) if (du + w < (DIST.get(v) ?? Infinity)) { DIST.set(v, du + w); PREV.set(v, u); todo.add(v); }
-  } }
+    for (const [v, w] of ADJ.get(u)) if (du + w < (D.get(v) ?? Infinity)) { D.set(v, du + w); Pm.set(v, u); todo.add(v); }
+  }
+  return [D, Pm];
+}
+const [DIST, PREV] = dijkstra(P0);
 const pathEdges = k => { const e = []; while (PREV.has(k)) { const p = PREV.get(k); e.push([p, k].sort().join('|')); k = p; } return e; };
 const edgeLen = e => { const [a, b] = e.split('|'); return dist(NODES.get(a), NODES.get(b)); };
 function mstEdges(pts){            // дерево по прямоугольным расстояниям (Прим): пары точек
@@ -91,17 +94,40 @@ function mstEdges(pts){            // дерево по прямоугольны
   }
   return edges;
 }
-const mst = pts => mstEdges(pts).reduce((s, [a, b]) => s + manh(a, b), 0);
-const lightPts = (floor) => [...LIGHTS, ...SWITCHES].filter(l => l.floor === floor).map(l => [l.x ?? l.x0, l.y, zG(floor, l.z ?? (floor === 2 ? 230 : 342))]);
 const RISER_TOP = (() => { const l = lines.find(x => /стояк/.test(x.group)); return l ? NODES.get(key([l.points.at(-1)[0], l.points.at(-1)[1], zG(l.floor, l.points.at(-1)[2])])) : null; })();
-/* трасса группы освещения на планах ЭО: дерево от щита (1 этаж) и от верха стояка (2 этаж) */
-export const LIGHT_TREE = { 1: mstEdges([PANEL_P, ...lightPts(1)]), 2: mstEdges([RISER_TOP || PANEL_P, ...lightPts(2)]) };
-function groupLenCm(g){
-  if (g.spare) return 0;
-  if (g.lights) {
-    const toRiser = RISER_TOP ? (DIST.get(key(RISER_TOP)) ?? 0) + P0d : 0;
-    return mst([PANEL_P, ...lightPts(1)]) + toRiser + mst([RISER_TOP || PANEL_P, ...lightPts(2)]);
+/* ---- световые линии: каждая клавиша — свой кабель от выключателя к своим светильникам (data lightLines) ----
+   Линия на том же этаже, что и выключатель, — дерево от выключателя; линия на другой этаж идёт от выключателя
+   по трассе до верха стояка (via) и дальше деревом. Длины — оценка, как у розеточных групп. */
+const posG = p => [p.x ?? p.x0, p.y, zG(p.floor, p.z ?? (p.floor === 2 ? 230 : 342))];
+const swNode = id => { const s = SWITCHES.find(x => x.id === id); return s ? nearest(posG(s)) : [P0, 0]; };
+const walkBack = (prev, k) => { const out = [k]; while (prev.has(k)) { k = prev.get(k); out.push(k); } return out.reverse(); };
+const DJ = new Map();
+const fromNode = k => { if (!DJ.has(k)) DJ.set(k, dijkstra(k)); return DJ.get(k); };
+export const LIGHT_LINES = lightLines.map(l => {
+  const sw = SWITCHES.find(s => s.id === l.sw), lights = l.lights.map(id => LIGHTS.find(x => x.id === id)).filter(Boolean);
+  const floor = lights[0] ? lights[0].floor : sw.floor;
+  const [k, kd] = swNode(l.sw);
+  let via = null, viaCm = 0, origin = posG(sw);
+  if (floor !== sw.floor && RISER_TOP) {
+    const [D, Pm] = fromNode(k), rk = key(RISER_TOP);
+    via = walkBack(Pm, rk).map(n => NODES.get(n)); viaCm = (D.get(rk) ?? 0) + kd; origin = RISER_TOP;
   }
+  const tree = mstEdges([origin, ...lights.map(posG)]);
+  const cm = viaCm + tree.reduce((sum, [p, q]) => sum + manh(p, q), 0);
+  return { ...l, floor, swFloor: sw.floor, keyN: lightLines.filter(x => x.sw === l.sw).indexOf(l) + 1,
+    power: lights.reduce((sum, x) => sum + (x.power || 0), 0), via, tree, cm, lenM: Math.ceil(cm / 100 * 1.1) };
+});
+export const lineOfLight = id => LIGHT_LINES.find(l => l.lights.includes(id))?.id || '';
+/* сети освещения на планах ЭО: деревья всех световых линий этажа */
+export const LIGHT_TREE = { 1: [], 2: [] };
+for (const l of LIGHT_LINES) for (const [p, q] of l.tree) LIGHT_TREE[l.floor].push([p, q, l.id]);
+/* питание блоков выключателей от щита: по одному кабелю гр.10 на блок */
+export const LIGHT_FEEDS = SWITCHES.map(sw => {
+  const [k, d] = swNode(sw.id), cm = (DIST.get(k) ?? 0) + d + P0d;
+  return { sw: sw.id, floor: sw.floor, node: k, cm, lenM: Math.ceil(cm / 100 * 1.1 + 1) };
+});
+function groupLenCm(g){
+  if (g.spare || g.lights) return 0;  // свет считается по кабелям: LIGHT_FEEDS и LIGHT_LINES
   const edges = new Set(); let tails = P0d;
   for (const s of SOCKETS.filter(x => x.group === g.id)) {
     const [k, d] = nearest([s.x, s.y, zG(s.floor, s.z)]);
@@ -118,17 +144,21 @@ const pathTo = k => { const out = [k]; while (PREV.has(k)) { k = PREV.get(k); ou
 const gNum = id => Number(String(id).replace(/\D/g, '')) || 0;
 export const edgeKeyOf = (a, b) => [key(a), key(b)].sort().join('|');
 const EDGE_GROUPS = new Map();
-export const CABLES = groups.filter(g => !g.spare).map(g => {
-  const targets = g.lights ? (RISER_TOP ? [key(RISER_TOP)] : [])
-    : SOCKETS.filter(s => s.group === g.id).map(s => nearest([s.x, s.y, zG(s.floor, s.z)])[0]);
-  const paths = [...new Set(targets)].map(pathTo);
-  for (const p of paths) for (let i = 1; i < p.length; i++) {
-    const e = edgeKeyOf(p[i - 1], p[i]);
-    if (!EDGE_GROUPS.has(e)) EDGE_GROUPS.set(e, new Set());
-    EDGE_GROUPS.get(e).add(g.id);
+export const CABLES = [];              // { group, id, paths } — id различает кабели одной группы (световые линии)
+for (const g of groups.filter(x => !x.spare)) {
+  if (g.lights) {
+    SWITCHES.forEach((sw, i) => CABLES.push({ group: g.id, id: i ? `${g.id}-${sw.id}` : g.id, sw: sw.id, paths: [pathTo(swNode(sw.id)[0])] }));
+    for (const l of LIGHT_LINES) if (l.via) CABLES.push({ group: g.id, id: `${g.id}-${l.id}`, paths: [l.via] });
+  } else {
+    const targets = SOCKETS.filter(x => x.group === g.id).map(x => nearest([x.x, x.y, zG(x.floor, x.z)])[0]);
+    CABLES.push({ group: g.id, id: g.id, paths: [...new Set(targets)].map(pathTo) });
   }
-  return { group: g.id, paths };
-});
+}
+for (const c of CABLES) for (const p of c.paths) for (let i = 1; i < p.length; i++) {
+  const e = edgeKeyOf(p[i - 1], p[i]);
+  if (!EDGE_GROUPS.has(e)) EDGE_GROUPS.set(e, new Set());
+  EDGE_GROUPS.get(e).add(c.id);
+}
 /* номер ряда кабеля группы на участке a–b и сколько кабелей там всего */
 export const laneOf = (a, b, gid) => {
   const set = [...(EDGE_GROUPS.get(edgeKeyOf(a, b)) || [])].sort((x, y) => gNum(x) - gNum(y));
@@ -152,18 +182,23 @@ export const GROUPS = groups.map(g => {
   const isRcbo = /диф/.test(g.rcd || '');
   const code = isRcbo ? `QFD${++nQFD}` : `QF${++nQF}`;
   const S = crossOf(g);
-  const lenM = g.spare ? 0 : Math.ceil(groupLenCm(g) / 100 * 1.1 + 1);
-  const du = lenM ? r2(2 * lenM * amps * RHO / S / supply.voltage * 100) : 0;
+  const lenM = g.spare ? 0 : g.lights ? LIGHT_FEEDS.reduce((s, f) => s + f.lenM, 0) + LIGHT_LINES.reduce((s, l) => s + l.lenM, 0)
+    : Math.ceil(groupLenCm(g) / 100 * 1.1 + 1);
+  // свет: падение напряжения — по самой длинной цепи (питание блока выключателей + световая линия), а не по сумме кабелей
+  const duLen = g.lights && LIGHT_LINES.length ? Math.max(...LIGHT_LINES.map(l => (LIGHT_FEEDS.find(f => f.sw === l.sw)?.lenM || 0) + l.lenM)) : lenM;
+  const du = lenM ? r2(2 * duLen * amps * RHO / S / supply.voltage * 100) : 0;
   const iz = (wiring.iz || {})[S] || 0;                // допустимый длительный ток кабеля, А
   return { ...g, code, cable: `${wiring.mark || 'кабель'} ${g.cable || '3×2,5'}`, section: S, iz, lenM, du, cos,
-    sockets: socks, lightsN: lights.length, kw, demand, amps, ampsDemand: r1(demand * 1000 / (supply.voltage * cos)), rating,
+    sockets: socks, lightsN: lights.length, duLen, kw, demand, amps, ampsDemand: r1(demand * 1000 / (supply.voltage * cos)), rating,
     outlets: socks.reduce((s, x) => s + (x.n || 1), 0), spares: socks.reduce((s, x) => s + (x.spare || 0), 0) };
 });
 
 export const PHASES = ['L1', 'L2', 'L3'].map(ph => {
   const gs = GROUPS.filter(g => g.phase === ph);
   const kw = r2(gs.reduce((s, g) => s + g.kw, 0)), demand = r2(gs.reduce((s, g) => s + g.demand, 0));
-  return { phase: ph, groups: gs.map(g => g.id), kw, demand, amps: r1(demand * 1000 / supply.voltage), ampsMax: r1(kw * 1000 / supply.voltage) };
+  return { phase: ph, groups: gs.map(g => g.id), kw, demand,
+    amps: r1(gs.reduce((s, g) => s + g.ampsDemand, 0)),          // расчётный ток фазы — сумма Iр групп
+    ampsMax: r1(gs.reduce((s, g) => s + g.amps, 0)) };            // если включить всё сразу — сумма Iуст групп
 });
 
 export const TOTAL = {
@@ -178,13 +213,49 @@ export const TOTAL = {
   cableBySection: GROUPS.reduce((m, g) => { if (g.lenM) m[g.section] = (m[g.section] || 0) + g.lenM; return m; }, {}),
 };
 TOTAL.kc = TOTAL.kw ? r2(TOTAL.demand / TOTAL.kw) : 0;
+/* гнёзда по строкам спецификации ЭМ: сумма должна равняться TOTAL.outlets (проверяет тест) */
+const outletsOf = f => SOCKETS.filter(f).reduce((s, x) => s + (x.n || 1), 0);
+export const OUTLET_SPEC = {
+  open: outletsOf(s => !s.ip44 && s.kind !== 'power' && !['counter', 'table', 'outside'].includes(s.mount)),   // обычные открытой установки
+  ip44: outletsOf(s => s.ip44),
+  power: outletsOf(s => s.kind === 'power'),
+  counter: outletsOf(s => s.mount === 'counter'), table: outletsOf(s => s.mount === 'table'), outside: outletsOf(s => s.mount === 'outside'),
+};
 TOTAL.ampsMaxPhase = Math.max(...PHASES.map(p => p.amps));
+export const MAIN_BREAKER = ((panel.input.find(i => i.code === 'QF1') || {}).spec || '').match(/C\d+/)?.[0] || 'C25';
+
+/* ---- кабельный журнал: каждый кабель — откуда, куда, по каким отметкам идёт, длина ----
+   Сумма длин строк равна TOTAL.cableM. Отметки — уровни горизонтальных участков трассы по этажам. */
+const hzJ = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
+function levelsOf(paths){
+  const lv = { 1: new Set(), 2: new Set() };
+  for (const p of paths) for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i];
+    if (Math.abs(a[2] - b[2]) > 1 || Math.hypot(b[0] - a[0], b[1] - a[1]) < 40) continue;
+    const fl = a[2] >= H1 - 1 ? 2 : 1; lv[fl].add(Math.round(a[2] - (fl === 2 ? H1 : 0)));
+  }
+  return [1, 2].filter(f => lv[f].size).map(f => `${f} эт.: ${[...lv[f]].sort((x, y) => x - y).map(hzJ).join('; ')}`).join(' · ') || 'по месту';
+}
+export const JOURNAL = [];
+for (const g of GROUPS) if (!g.spare) {
+  const wire = g.cable.replace(/^.*?(\d)/, '$1');             // «3×2,5»
+  if (g.lights) {
+    for (const f of LIGHT_FEEDS) JOURNAL.push({ id: `${g.id}-${f.sw}`, group: g.id, wire, from: `${PANEL.id}, ${g.code}`, to: `${f.sw} — питание блока выключателей`,
+      route: levelsOf([pathTo(f.node)]), lenM: f.lenM });
+    for (const l of LIGHT_LINES) JOURNAL.push({ id: `${g.id}-${l.id}`, group: g.id, wire, from: `${l.sw}, клавиша ${l.keyN}`, to: l.lights.join(', '),
+      route: l.via ? `${levelsOf([l.via])} — до верха стояка; дальше по стенам и потолку ${l.floor} этажа` : `по стене и потолку ${l.floor} этажа, по месту`, lenM: l.lenM });
+  } else {
+    const order = g.sockets.map(s => { const k = nearest([s.x, s.y, zG(s.floor, s.z)])[0]; return [s.id, DIST.get(k) ?? 0]; }).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const c = CABLES.find(x => x.id === g.id);
+    JOURNAL.push({ id: g.id, group: g.id, wire, from: `${PANEL.id}, ${g.code}`, to: order.join(' → '), route: levelsOf(c ? c.paths : []), lenM: g.lenM });
+  }
+}
 
 /* Предупреждения: что проверить проектировщику. Пишутся по-русски для листа. */
 const over = PHASES.filter(p => p.kw > supply.kwPerPhase);
 export const WARNINGS = [
   ...PHASES.filter(p => p.demand > supply.kwPerPhase).map(p => `Фаза ${p.phase}: оценка одновременной нагрузки ${p.demand} кВт — больше ${supply.kwPerPhase} кВт на фазу`),
-  ...(over.length ? [`Если включить всё сразу: ${over.map(p => `${p.phase} — ${String(p.kw).replace('.', ',')} кВт`).join(', ')} при ${supply.kwPerPhase} кВт на фазу. На утреннем разогреве включать кофемашину, бойлер и гриль по очереди, с интервалом 10–15 минут`] : []),
+  ...(over.length ? [`Если включить всё сразу: ${over.map(p => `${p.phase} — ${String(p.kw).replace('.', ',')} кВт (${String(p.ampsMax).replace('.', ',')} А)`).join(', ')} при ${supply.kwPerPhase} кВт на фазу и главном автомате ${MAIN_BREAKER}. Кофемашина, бойлер и гриль стоят на разных фазах: включать их по очереди помогает только общей мощности (${String(TOTAL.kw).replace('.', ',')} кВт при ${TOTAL.limit} кВт). Фазу разгружает её собственная нагрузка: пока греется нагреватель, остальные потребители той же фазы на полную не включать.`] : []),
   ...GROUPS.filter(g => g.rating && g.amps > g.rating).map(g => `${g.id} ${g.name}: ток ${g.amps} А больше номинала ${g.breaker}`),
   ...SOCKETS.filter(s => s.kind !== 'power' && s.kw / (s.n || 1) * 1000 / supply.voltage > 16).map(s => `${s.id}: нагрузка на гнездо больше 16 А`),
   ...GROUPS.filter(g => g.du > 4).map(g => `${g.id}: падение напряжения ${g.du} % — проверить сечение`),

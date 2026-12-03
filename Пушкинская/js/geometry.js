@@ -151,6 +151,10 @@ export const polyArea = pts => Math.abs(pts.reduce((s, p, i) => { const q = pts[
 export const AREA1 = polyArea(F1);
 export const AREA2 = polyArea(slabPoly());
 export const AREA_STORE = D.store.alongFacade * STORE_Y / 1e4;
+export const AREA_WC = polyArea([[STORE_X, STORE_Y], [LEN2, STORE_Y], [LEN2, back2(LEN2)], [STORE_X, back2(STORE_X)]]);   // санузел за стеной П1, в осях стен
+export const AREA_HALL1 = (W1 - SW) * FLIGHT_Y / 1e4;                                                   // зал 1 этажа до края верхнего марша
+export const AREA_BAR1 = polyArea([[SW, FLIGHT_Y], [W1, FLIGHT_Y], [W1, back1(W1)], [SW, back1(SW)]]);   // бар под верхним маршем
+export const AREA_STAIR1 = polyArea([[0, 0], [SW, 0], [SW, back1(SW)], [0, L1]]);                        // нижний марш с площадкой
 export const FREE1 = { w: W1 - SW, d: FLIGHT_Y };
 export const VOID = { w: RAIL_X - SW, d: FLIGHT_Y };
 export const PASSAGE = { w: D.store.alongFacade, d: Math.round(DEPTH2 - STORE_Y - STORE_T) };

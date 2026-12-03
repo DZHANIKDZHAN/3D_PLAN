@@ -12,6 +12,7 @@ import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { fixtures as FIXTURES } from '../data/santehnika.js';
 import { curtains as CURTAINS, newDoors as NEW_DOORS } from '../data/otdelka.js';
 import { buildEngineering } from './eng3d.js';
+import { INFO } from './info.js';
 
 const S = 0.01, FLOOR2 = H1 + 0.2;
 
@@ -99,8 +100,8 @@ function lbeam(g, p0, p1, w, h, m){
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
   g.add(mesh); return mesh;
 }
-function placed(parent, x, y, z, rot){
-  const g = new THREE.Group();
+function placed(parent, x, y, z, rot, info){    // info — карточка предмета для прогулки (js/info.js)
+  const g = new THREE.Group(); if (info) g.userData.info = info;
   g.position.set(x * S, z * S, -y * S); g.rotation.y = (rot || 0) * Math.PI / 180; g.scale.setScalar(S);
   parent.add(g); return g;
 }
@@ -298,7 +299,7 @@ function rack(g, w, d, h, m){
 function tabletKiosk(g, w, d, h, m){          // планшет на стойке: основание, стойка, наклонный экран к залу (−z)
   lbox(g, -w / 2 + 4, w / 2 - 4, 0, 1.5, -d / 2 + 2, d / 2 - 2, m.black);
   lcyl(g, 3, 1.5, h - 30, 0, 4, m.graphite, 16);
-  const head = new THREE.Group(); head.position.set(0, h - 22, 2); head.rotation.x = -0.35; g.add(head);
+  const head = new THREE.Group(); head.position.set(0, h - 22, 2); head.rotation.x = 0.3; g.add(head);   // верх экрана отклонён назад — экран смотрит на гостя
   lbox(head, -16, 16, -26, 26, -2, 2, m.black);
   lbox(head, -14.5, 14.5, -24, 24, -2.2, -2, m.kioskScreen);
 }
@@ -357,45 +358,47 @@ export function buildInterior(){
   const C1 = id => cats[id][0], C2 = id => cats[id][1];
   // 1 этаж: линия бара у задней стены (задняя сторона к стене — rot 180)
   for (const it of BAR_ITEMS) {
-    const t = placed(C1('bar'), (it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, 0, 180), w = it.x1 - it.x0, d = it.depth;
+    const t = placed(C1('bar'), (it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2, 0, 180, INFO.barItem(it)), w = it.x1 - it.x0, d = it.depth;
     if (it.sink) sinkStand(t, w, d, it.h, m);
     else if (/Холодильный/.test(it.name)) fridgeTable(t, w, d, it.h, m);
     else if (/Льдогенератор/.test(it.name)) iceMaker(t, w, d, it.h, m);
     else wasteCab(t, w, d, it.h, m);
   }
-  for (const t of TABLES1) workTable(placed(C1('work'), t.x, t.y, 0, t.rot), t.w, t.d, t.h, m);
-  for (const e of EQUIPMENT) if (e.floor === 1 && e.kind === 'kiosk') tabletKiosk(placed(C1('other'), e.x, e.y, 0, e.rot), e.w, e.d, e.h, m);
+  for (const t of TABLES1) workTable(placed(C1('work'), t.x, t.y, 0, t.rot, INFO.workTable(t)), t.w, t.d, t.h, m);
+  for (const e of EQUIPMENT) if (e.floor === 1 && e.kind === 'kiosk') tabletKiosk(placed(C1('other'), e.x, e.y, 0, e.rot, INFO.equipment(e)), e.w, e.d, e.h, m);
   { const k = EQUIPMENT.filter(e => e.floor === 1 && e.kind === 'kiosk');
     if (k.length) labels.push({ floor: 1, cat: 'other', text: `Киоски самообслуживания ×${k.length}`, pos: [k[0].x - 20, (k[0].y + k.at(-1).y) / 2, 175], cls: 'soft' }); }
   for (const c of TOP_ITEMS) {
     const q = (c.rot || 0) % 180 === 0, lw = q ? c.w : c.d, ld = q ? c.d : c.w;
     const build = TOP_BUILD.find(([re]) => re.test(c.name));
-    const t = placed(C1('top'), c.x, c.y, c.z0, c.rot);
+    const t = placed(C1('top'), c.x, c.y, c.z0, c.rot, INFO.topItem(c));
     if (build) build[1](t, lw, ld, c.h, m); else lbox(t, -lw / 2, lw / 2, 0, c.h, -ld / 2, ld / 2, m.steel);
   }
   guestBar(C1('guest'), m);
+  { const gb = INFO.guestBar(), vt = INFO.vitrine(), xv = GUEST.vit.x0 * S;      // карточки: стойка и витрина — по положению детали
+    for (const o of C1('guest').children) o.userData.info = o.position.x > xv ? vt : gb; }
   labels.push({ floor: 1, cat: 'guest', text: 'Гостевой бар', pos: [(GUEST.x0 + GUEST.vit.x0) / 2, GUEST.yTop - 20, GUEST.height + 45] });
   labels.push({ floor: 1, cat: 'guest', text: 'Витрина', pos: [(GUEST.vit.x0 + GUEST.vit.x1) / 2, GUEST.vit.y0, GUEST.vit.h + 25], cls: 'soft' });
 
   // 2 этаж: мебель
   for (const f of FURNITURE) {
     if (f.floor !== 2) continue;   // 1 этаж — рабочие столы, выше
-    const t = placed(C2(furnCat(f)), f.x, f.y, FLOOR2, f.rot);
+    const t = placed(C2(furnCat(f)), f.x, f.y, FLOOR2, f.rot, INFO.furniture(f));
     if (f.type === 'sofa' || f.type === 'armchair') seatBlock(t, f.w, f.d, f.h || 72, f.color ? { ...m, velour: velourOf(f.color) } : m);
     else if (f.type === 'chair') chair(t, f.w, f.d, f.h || 80, m);
-    else if (f.type === 'shelf') rack(t, f.w, f.d, 200, m);
+    else if (f.type === 'shelf') rack(t, f.w, f.d, f.h || 200, m);
     else if (f.type === 'table' && f.w >= 150) bigTable(t, f.w, f.d, f.h || 75, m);
-    else if (f.type === 'table') smallTable(t, f.w, f.d, /колёс/.test(f.name) ? 35 : 55, m, /колёс/.test(f.name));
+    else if (f.type === 'table') smallTable(t, f.w, f.d, f.h || (/колёс/.test(f.name) ? 35 : 55), m, /колёс/.test(f.name));
   }
   for (const e of EQUIPMENT) if (e.floor === 2 && e.d) {
-    if (e.kind === 'freezer') { freezer(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Ларь', pos: [e.x, e.y, H1 + e.h + 30], cls: 'soft' }); continue; }
-    if (e.kind === 'fridge') { fridgeCab(placed(C2('other'), e.x, e.y, FLOOR2, e.rot), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Холодильный шкаф', pos: [e.x, e.y, H1 + e.h + 25], cls: 'soft' }); continue; }
-    kiosk(placed(C2('other'), e.x, e.y, FLOOR2, 270), e.d, e.w, m);
+    if (e.kind === 'freezer') { freezer(placed(C2('other'), e.x, e.y, FLOOR2, e.rot, INFO.equipment(e)), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Ларь', pos: [e.x, e.y, H1 + e.h + 30], cls: 'soft' }); continue; }
+    if (e.kind === 'fridge') { fridgeCab(placed(C2('other'), e.x, e.y, FLOOR2, e.rot, INFO.equipment(e)), e.w, e.d, e.h, m); labels.push({ floor: 2, cat: 'other', text: 'Холодильный шкаф', pos: [e.x, e.y, H1 + e.h + 25], cls: 'soft' }); continue; }
+    kiosk(placed(C2('other'), e.x, e.y, FLOOR2, 270, INFO.equipment(e)), e.d, e.w, m);
     labels.push({ floor: 2, cat: 'other', text: 'Киоск самообслуживания', pos: [e.x, e.y, H1 + 185], cls: 'soft' });
   }
   for (const f of FIXTURES) if (f.floor === 2) {
-    if (f.type === 'wc') wc(placed(C2('other'), f.x, f.y, FLOOR2, 90), m);
-    if (f.type === 'washbasin') basin(placed(C2('other'), f.x, f.y, FLOOR2, 180), f.w, f.d, m);
+    if (f.type === 'wc') wc(placed(C2('other'), f.x, f.y, FLOOR2, 90, INFO.fixture(f)), m);
+    if (f.type === 'washbasin') basin(placed(C2('other'), f.x, f.y, FLOOR2, 180, INFO.fixture(f)), f.w, f.d, m);
   }
   // подушка в круглом окне: плоская полка там, где проём шире 84 см
   { const wx = winXabs(), r = P.winD / 2, zs = H1 + P.winC - r + 19;
