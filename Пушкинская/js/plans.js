@@ -315,7 +315,7 @@ export function planF1(opts = {}){     // opts.noBar — без оборудов
   }
   b += dimS(CLOSET_X + CLOSET_T, Y_CUT, CLOSET_X + CLOSET_T, back1(CLOSET_X), 30, `проход ${cm(back1(CLOSET_X) - Y_CUT)}`, fs*.85);
   b += textS(CLOSET_X/2, (WIND_Y + Y_CUT)/2 + 2, 'кладовка', 'sub', fs*.8, { rot:-90 });
-  if (!opts.noBar) b += barS(fs, false);
+  if (!opts.noBar) b += barS(fs, false) + equip1S(fs);
   b += engS(1, fs);
   b += dimS(0, WIND_Y + 14, CLOSET_X, WIND_Y + 14, 0, cm(CLOSET_X), fs) + dimS(CLOSET_X, WIND_Y + 14, CLOSET_X + CLOSET_T, WIND_Y + 14, -14, cm(CLOSET_T), fs*.8);
   b += textS(cx, GUEST.yTop - 60, 'Зал 1 этажа', 'lbl', fs*1.3) + textS(cx, GUEST.yTop - 80,`${cm(FREE1.w)} × ${cm(FREE1.d)} · ${m2(FREE1.w*FREE1.d/1e4)} м²`, 'sub', fs*.9);
@@ -378,12 +378,20 @@ export function lightsS(floor, fs, detail = false){
   return s;
 }
 
+/* отдельно стоящее оборудование 1 этажа (киоски самообслуживания у входа) */
+function equip1S(fs){
+  let s = '';
+  for (const e of EQUIPMENT) if (e.floor === 1 && e.d && e.kind === 'kiosk') s += itemS({ ...e, type: 'other', name: 'киоск' }, fs, 'eq');
+  return s;
+}
+
 /* мебель, оборудование и сантехника по центру x/y с поворотом rot (против часовой).
    При rot 0 спинка со стороны фасада — в SVG это низ (y = −Y). Подпись всегда стоит прямо. */
 const ITEM_LABEL = { sofa: 'диван', armchair: 'кресло', chair: 'стул', shelf: 'стеллаж', wc: 'унитаз', washbasin: 'раковина' };
 function itemS(f, fs, cls){
   const w = f.w, d = f.d, rot = f.rot || 0;
-  let s = `<g transform="translate(${r1(f.x)} ${r1(-f.y)}) rotate(${-rot})"><rect class="${cls}" x="${r1(-w/2)}" y="${r1(-d/2)}" width="${w}" height="${d}" rx="2"/>`;
+  const fill = f.color ? ` style="fill:${f.color};fill-opacity:.35"` : '';            // цвет обивки, если задан
+  let s = `<g transform="translate(${r1(f.x)} ${r1(-f.y)}) rotate(${-rot})"><rect class="${cls}" x="${r1(-w/2)}" y="${r1(-d/2)}" width="${w}" height="${d}" rx="2"${fill}/>`;
   if (f.type === 'sofa' || f.type === 'armchair') {
     const bt = 14, at = 13;
     s += `<rect class="fub" x="${r1(-w/2)}" y="${r1(d/2 - bt)}" width="${w}" height="${bt}"/>`;
@@ -430,7 +438,7 @@ function hall2S(fs, wx, o = {}){
   for (const e of EQUIPMENT) if (e.floor === 2 && e.kind === 'tv' && e.wall === 'front')
     s += rectS(e.x - e.w/2, 3, e.x + e.w/2, 9, 'tvR') + textS(e.x, 20, `ТВ 55″, низ +${(e.z0/100).toFixed(3).replace('.', ',')}`, 'tvT', fs*.42);
   for (const e of EQUIPMENT) if (e.floor === 2 && e.kind === 'neon')
-    s += lineS(e.x, e.y - e.w/2, e.x, e.y + e.w/2, 'neonL') + textS(e.x - 14, e.y, 'неон Coffee Exchange', 'neonT', fs*.42, { rot:-90 });
+    s += lineS(e.x + 2, e.y - e.w/2, e.x + 2, e.y + e.w/2, 'neonL') + textS(e.x + (e.wall === 'left' ? 14 : -14), e.y, 'неон Coffee Exchange', 'neonT', fs*.42, { rot:-90 });
   // вход в санузел — через склад, прежней дверью склада (она остаётся как была)
   for (const f of FIXTURES) if (f.floor === 2 && f.w) s += itemS(f, fs, 'fx');
   s += textS((SW + STORE_X) / 2 + 40, back2(500) + 48, 'за диванами 10 см — трасса воды и канализации', 'sub', fs*.55);
@@ -542,4 +550,4 @@ export function sectionB(){
 }
 
 /* общие помощники для листов альбома (js/sheets.js) */
-export { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, itemS, rowsS, wrapWords, scaleBar };
+export { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, itemS, rowsS, wrapWords, scaleBar, equip1S };

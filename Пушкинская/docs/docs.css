@@ -90,3 +90,4 @@
 .ag-sign{font-size:3.4mm;line-height:1.9}
 .ag-sign .ln{display:inline-block;border-bottom:.3mm solid #111;height:5mm;vertical-align:bottom;width:30mm}
 .ag-sign .ln.m{width:40mm}
+.photo{display:block;object-fit:cover;border:.25mm solid #111}

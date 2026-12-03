@@ -60,8 +60,11 @@ export const models = {
    Размеры столиков (кроме большого стола) — как нарисовал владелец, модели не выбраны.
    { id, name, type: 'sofa' | 'armchair' | 'chair' | 'table' | 'shelf' | 'other', model?, floor, x, y, w, d, h?, rot, note? } */
 const M = models;
-const seat = (id, type, x, y, rot) => ({ id, name: type === 'sofa' ? 'Диван' : type === 'armchair' ? 'Кресло' : 'Стул',
-  type, model: M[type].name, floor: 2, x, y, w: M[type].w, d: M[type].d, h: M[type].h, rot });
+const seat = (id, type, x, y, rot, color) => ({ id, name: type === 'sofa' ? 'Диван' : type === 'armchair' ? 'Кресло' : 'Стул',
+  type, model: color ? M[type].name.replace(/коричневый велюр/, `${color.name} велюр`) : M[type].name,
+  floor: 2, x, y, w: M[type].w, d: M[type].d, h: M[type].h, rot, ...(color ? { color: color.hex } : {}) });
+// Изумрудный велюр — кресла у перил (владелец 03.12.2026): та же модель «Бета», другой цвет.
+const EMERALD = { name: 'изумрудный', hex: '#11604a' };
 export const furniture = [
   // 1 этаж: рабочие столы у левой стены, под нижним маршем (конструктор владельца 03.12.2026).
   // Низ марша над ними примерно 1,6–1,9 м — работать удобнее, стоя справа от стола, вне лестницы.
@@ -70,10 +73,10 @@ export const furniture = [
     note: 'вдоль левой стены, перед мойкой; на нём блендер и аппарат запайки банок' },
   { id: 'Р2', name: 'Рабочий стол', type: 'table', kind: 'work', floor: 1, x: 44, y: 256, w: 85, d: 54, h: 86, rot: 0,
     note: 'под нижним маршем, ближе к стойке; низ марша над ним 1,35–1,7 м' },
-  // У перил второго света: два кресла друг напротив друга через столик
-  seat('М1', 'armchair', 300, 35, 0),
+  // У перил второго света: два кресла друг напротив друга через столик — изумрудные (владелец 03.12.2026)
+  seat('М1', 'armchair', 300, 35, 0, EMERALD),
   { id: 'М2', name: 'Столик', type: 'table', floor: 2, x: 300, y: 105, w: 60, d: 60, rot: 0 },
-  seat('М3', 'armchair', 300, 175, 180),
+  seat('М3', 'armchair', 300, 175, 180, EMERALD),
   // У круглого окна: низкий столик на колёсиках, в самом окне — подушка, чтобы сидеть
   { id: 'М4', name: 'Журнальный столик на колёсиках', type: 'table', floor: 2, x: 479, y: 35, w: 60, d: 30, rot: 0,
     note: 'низкий; по центру окна' },

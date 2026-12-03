@@ -27,6 +27,7 @@ export const SOCKETS = points.filter(p => p.type === 'socket').map(p => ({
   users: (p.src || []).map(nameOf),
 }));
 export const LIGHTS = points.filter(p => p.type === 'light');
+export const LIGHT_IDS = (() => { const n = LIGHTS.map(l => Number(l.id.slice(1))).sort((a, b) => a - b); return n.length ? `Л${n[0]}–Л${n.at(-1)}${n.length < n.at(-1) - n[0] + 1 ? ` (${n.length} шт.)` : ''}` : '—'; })();
 export const SWITCHES = points.filter(p => p.type === 'switch');
 export const PANEL = { ...panel, ...points.find(p => p.type === 'panel') };
 
@@ -52,9 +53,10 @@ for (const [a, b] of segs) {
   const on = [];
   for (const [k, p] of NODES) {
     const t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1]) + (p[2] - a[2]) * (b[2] - a[2])) / (L * L);
-    if (t < -1e-6 || t > 1 + 1e-6) continue;
-    const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    if (dist(p, q) < 1.5) on.push([t, k]);
+    if (t < -.05 || t > 1.05) continue;                // узлы округлены до 1 см — допуск у концов отрезка
+    const tc = Math.max(0, Math.min(1, t));
+    const q = [a[0] + (b[0] - a[0]) * tc, a[1] + (b[1] - a[1]) * tc, a[2] + (b[2] - a[2]) * tc];
+    if (dist(p, q) < 1.5) on.push([tc, k]);
   }
   on.sort((u, v) => u[0] - v[0]);
   for (let i = 1; i < on.length; i++) {
@@ -132,6 +134,7 @@ export const laneOf = (a, b, gid) => {
   const set = [...(EDGE_GROUPS.get(edgeKeyOf(a, b)) || [])].sort((x, y) => gNum(x) - gNum(y));
   return [Math.max(0, set.indexOf(gid)), set.length, set];
 };
+export const UNROUTED = SOCKETS.filter(s => { const [k] = nearest([s.x, s.y, zG(s.floor, s.z)]); return k !== P0 && !PREV.has(k); }).map(s => s.id);
 export const MAX_BUNDLE = Math.max(0, ...[...EDGE_GROUPS.values()].map(s => s.size));
 
 /* ---- группы ---- */

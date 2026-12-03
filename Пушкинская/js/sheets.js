@@ -4,9 +4,9 @@
    Обозначения на планах — по ГОСТ 21.210-2014, на схеме — по ГОСТ 2.702/2.755 (эскиз, расшифровка в легенде). */
 import { W1, L1, T, F1, back1, SW, RAIL_X, FLIGHT_Y, LEN2, DEPTH2, H1, BACK_W, U_LOW, U_HIGH, LAND_Z, STAIR_T,
   slabPoly, buildSpec, cm, VEST_X0, VEST_X1, VEST_D, D, STORE_X, DOOR_U0, DOOR_U1, TRANSOM, ENTRY_H, FRAME, FACADE_Y } from './geometry.js';
-import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym } from './plans.js';
+import { r1, polyS, plineS, lineS, rectS, textS, dimS, gridS, wallPolys, stairS, svgDoc, dec, barS, hall2S, engS, wrapWords, lightsS, lightSym, equip1S } from './plans.js';
 import { BAR_ITEMS, GUEST, TOP_ITEMS } from './bar.js';
-import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, CABLES, laneOf, edgeKeyOf, supply, wiring } from './engineering.js';
+import { SOCKETS, SWITCHES, GROUPS, PHASES, TOTAL, PANEL, LIGHT_TREE, LIGHT_IDS, CABLES, laneOf, edgeKeyOf, supply, wiring } from './engineering.js';
 import { lines as ELEC_LINES } from '../data/elektrika.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
@@ -200,7 +200,7 @@ export function elecPlan(floor, mode){
     box = [-100, W1 + 110, -140, L1 + 60];
     b = gridS(box[0], box[1], box[2], box[3], 100) + polyS(F1, 'fl') + `<g class="faint">${stairS(false, fs, 'e' + mode + 1, 'lower')}</g>`;
     sp.s1.forEach(w => { b += wallPolys(w); }); b += wallPolys(sp.part);
-    b += `<g class="faint">${barS(fs, false)}</g>`;
+    b += `<g class="faint">${barS(fs, false)}${equip1S(fs)}</g>`;
     b += mode === 'eo' ? lightTreeS(1) + lightsS(1, fs, true) + switchesS(1, fs) : cablesS(1, fs) + tvS(fs) + signS(fs) + socketsS(1, fs);
     b += panelS(1, fs);
     return svgDoc('e' + mode + '1', ...box, fs, b, (mode === 'eo' ? 'Освещение' : 'Розетки и силовые сети') + ' 1 этажа');
@@ -238,7 +238,7 @@ export function singleLine(){
     ['Iр, А', g => String(g.ampsDemand).replace('.', ',')],
     ['ΔU, %', g => g.spare ? '—' : String(g.du).replace('.', ',')],
     ['Номер группы', g => g.id],
-    ['Розетки / светильники на плане', g => g.lights ? `Л1–Л${g.lightsN}, ВК1–ВК3` : g.sockets.map(s => s.id).join(', ') || '—'],
+    ['Розетки / светильники на плане', g => g.lights ? `${LIGHT_IDS}, ВК1–ВК3` : g.sockets.map(s => s.id).join(', ') || '—'],
   ];
   const rh = 24, nameH = 120, H = yTab + rows.length * rh + nameH + 70;
   const t = (x, y, str, cls, f = fs, a = 'middle', rot = 0) => `<text class="${cls}" x="${r1(x)}" y="${r1(y)}" font-size="${f}" text-anchor="${a}" dominant-baseline="central"${rot ? ` transform="rotate(${rot} ${r1(x)} ${r1(y)})"` : ''}>${str}</text>`;
@@ -256,9 +256,9 @@ export function singleLine(){
   const x0 = 70;
   s += t(x0, 18, `Ввод от ВРУ здания: 3 фазы × ${supply.kwPerPhase} кВт = ${TOTAL.limit} кВт, ~${supply.voltage}/400 В, ${PANEL.system}`, 'slT', 14, 'start');
   s += ln(x0, 36, x0, 60) + box(x0 - 24, 60, 48, 30) + t(x0, 75, 'Wh', 'slS', 12) + t(x0 + 32, 75, 'PI1', 'slC', 12, 'start');
-  s += ln(x0, 90, x0, 110) + brk(x0, 110, false) + t(x0 + 22, 135, 'QF1  3P C25', 'slC', 12, 'start');
-  s += ln(x0, 174, x0, 190) + brk(x0, 190 - 0, true) + t(x0 + 40, 224, 'QD1  4P 40 А, 300 мА, S', 'slC', 12, 'start');
-  s += ln(x0, 254, x0, yBus + 22);
+  s += ln(x0, 90, x0, 130) + brk(x0, 130, false) + t(x0 + 22, 152, 'QF1  главный автомат 3P C25', 'slC', 12, 'start');
+  s += t(x0 + 22, 170, 'дальше — только дифавтоматы на каждую группу', 'slN', 11, 'start');
+  s += ln(x0, 194, x0, yBus + 22);
   const bus = { L1: yBus, L2: yBus + 11, L3: yBus + 22 };
   for (const [ph, y] of Object.entries(bus)) { s += ln(x0, y, W - 10, y, 'slBus'); s += t(x0 - 8, y, ph, 'slS', 10, 'end'); }
   s += `<circle class="slDot" cx="${x0}" cy="${yBus}" r="3"/>`;
@@ -276,7 +276,7 @@ export function singleLine(){
     .forEach((str, i) => { s += t(bx + 12, 82 + i * 19, str, 'slS', 12, 'start'); });
   s += box(1000, 40, W - 1010, 160, 'slBox');
   s += t(1012, 58, 'Обозначения', 'slT', 13, 'start');
-  [['QF', 'выключатель автоматический'], ['QFD', 'АВДТ (дифавтомат), 30 мА, тип A'], ['QD', 'выключатель дифф. тока (УЗО)'], ['FV', 'УЗИП'], ['PI', 'счётчик активной энергии'],
+  [['QF', 'выключатель автоматический (главный)'], ['QFD', 'АВДТ (дифавтомат), 30 мА, тип A'], ['FV', 'УЗИП классов I+II+III'], ['PI', 'счётчик активной энергии'],
    ['KT', 'реле времени (вывеска)']]
     .forEach(([c, d], i) => { s += t(1012, 80 + i * 17, c, 'slC', 11.5, 'start') + t(1060, 80 + i * 17, d, 'slS', 11.5, 'start'); });
   // отходящие группы
@@ -361,7 +361,7 @@ export function vkPlan1(){
 /* ---------- развёртка задней стены бара (вид из зала): X — вдоль стены, вверх — высота ---------- */
 const TV_Z0 = EQUIPMENT.find(e => e.kind === 'tv' && e.wall === 'flight')?.z0 ?? 0;
 export function barWall(){
-  const fs = 9, box = [-40, BACK_W + 110, -36, 390];
+  const fs = 9, box = [-40, BACK_W + 110, -30, 388];
   const soff = x => x < SW ? LAND_Z - STAIR_T : U_LOW + (x - SW) / (W1 - SW) * (U_HIGH - U_LOW);
   let b = gridS(box[0], BACK_W + 10, 0, 380, 50);
   b += lineS(-10, 0, BACK_W + 10, 0, 'thin');

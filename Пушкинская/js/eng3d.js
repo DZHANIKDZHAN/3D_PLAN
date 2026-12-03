@@ -44,7 +44,14 @@ const menuMat = (title, rows) => canvasMat(270, 480, (g, w, h) => {
   g.font = '22px sans-serif';
   rows.forEach((r, i) => { g.fillStyle = '#eceae4'; g.fillText(r, 20, 120 + i * 44); g.fillStyle = '#ff9a40'; g.fillText(`${190 + i * 30}`, w - 70, 120 + i * 44); });
 }, .9);
-const queueMat = () => canvasMat(480, 276, (g, w, h) => {
+const queueMat = (vertical) => vertical ? canvasMat(276, 480, (g, w, h) => {   // вертикальный экран очереди
+  g.fillStyle = '#101113'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#9aa1a6'; g.font = 'bold 30px sans-serif'; g.fillText('Готовится', 22, 50);
+  g.font = 'bold 46px sans-serif'; ['17', '18', '21'].forEach((n, i) => { g.fillStyle = '#d8d6d0'; g.fillText(n, 30, 112 + i * 54); });
+  g.fillStyle = '#ff7a1a'; g.fillRect(20, 272, w - 40, 3);
+  g.font = 'bold 30px sans-serif'; g.fillText('Готово', 22, 318);
+  g.font = 'bold 50px sans-serif'; ['14', '15'].forEach((n, i) => { g.fillStyle = '#ffb066'; g.fillText(n, 30, 380 + i * 58); });
+}, .9) : canvasMat(480, 276, (g, w, h) => {
   g.fillStyle = '#101113'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#9aa1a6'; g.font = 'bold 28px sans-serif'; g.fillText('Готовится', 24, 48);
   g.fillStyle = '#ff8a2a'; g.fillText('Готово', w / 2 + 16, 48);
@@ -199,11 +206,12 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   const insGeo = new THREE.CylinderGeometry(1.1 * S, 1.3 * S, 2.4 * S, 10);
   const insPos = [[], []], done = new Set();
   const flOf = (a, b) => Math.min(a[2], b[2]) >= H1 - 1 ? 2 : 1;
+  const WR = fl => fl === 2 ? C2('wires') : C1('wires');      // провода — своя кнопка, по умолчанию скрыты
   const tanAt = (x, y, fl) => { const n = wallNormal({ x, y, floor: fl }); return n ? [-n[1], n[0]] : [1, 0]; };
   const cab = (A, B, fl) => {
     const k = [A, B].map(q => q.map(v => Math.round(v * 2)).join(',')).sort().join('|');
     if (done.has(k)) return; done.add(k);
-    seg(EL(fl), A, B, .55, MAT.wire, 6);
+    seg(WR(fl), A, B, .45, MAT.wire, 6);
     const L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), nI = Math.floor(L / 45);
     for (let i = 1; i < nI; i++) insPos[fl - 1].push([A[0] + (B[0] - A[0]) * i / nI, A[1] + (B[1] - A[1]) * i / nI, A[2] + (B[2] - A[2]) * i / nI]);
   };
@@ -213,7 +221,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       const a = p[i - 1], b = p[i], fl = flOf(a, b), [lane] = laneOf(a, b, c.group);
       const vert = Math.hypot(b[0] - a[0], b[1] - a[1]) < 1;
       const t = vert ? tanAt(a[0], a[1], fl) : null;
-      const off = vert ? [t[0] * lane * 4, t[1] * lane * 4, 0] : [0, 0, -lane * 4];
+      const off = vert ? [t[0] * lane * 2.5, t[1] * lane * 2.5, 0] : [0, 0, -lane * 2.5];   // ряды кабелей через 2,5 см
       const A = [a[0] + off[0], a[1] + off[1], a[2] + off[2]], B = [b[0] + off[0], b[1] + off[1], b[2] + off[2]];
       if (prev && Math.hypot(prev[0] - A[0], prev[1] - A[1], prev[2] - A[2]) > .5) cab(prev, A, fl);
       cab(A, B, fl); prev = B;
@@ -224,7 +232,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     if (!list.length) continue;
     const im = new THREE.InstancedMesh(insGeo, MAT.ins, list.length), o = new THREE.Object3D();
     list.forEach((q, i) => { o.position.copy(v3(q[0], q[1], q[2])); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-    EL(fl).add(im);
+    WR(fl).add(im);
   }
 
   /* ---- трубы: В1 синяя, К1 серо-коричневая, К1н — напорная ---- */
@@ -257,7 +265,7 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
   for (const e of EQUIPMENT) {
     if (e.kind === 'tv') {
       const g = MD(e.floor), z0 = zW(e.floor, e.z0);
-      const scr = e.wall === 'front' ? boardMat() : e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat();
+      const scr = e.wall === 'front' ? boardMat() : e.wall !== 'right' ? menuMat(...menus[mi++ % menus.length]) : queueMat(e.vertical);
       if (e.wall === 'front') {                // на стене фасада, экраном в зал
         boxAt(g, e.x - e.w / 2, e.x + e.w / 2, 0, 4, z0, z0 + e.h, MAT.tvFrame);
         const pl = new THREE.Mesh(new THREE.PlaneGeometry((e.w - 2) * S, (e.h - 2) * S), scr);
@@ -279,13 +287,13 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
       for (const d of [4, 3.4]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat); pl.position.copy(v3(e.x, e.y - d, z0 + e.h / 2)); g.add(pl); }
       labels.push({ floor: 1, cat: 'media', text: 'Вывеска «Coffee Exchange»', pos: [e.x, e.y - 30, z0 + e.h + 25], cls: 'soft' });
     }
-    if (e.kind === 'neon') {                   // неон на прозрачном акриле перед шторой, подвес на тросиках
-      const g = MD(2), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a');
+    if (e.kind === 'neon') {                   // неон на акриле: на стене (left — лицом +X) или перед шторой (лицом −X)
+      const g = MD(2), z0 = H1 + e.z0, mat = lettersMat(e.lines, e.color || '#ff7a1a'), dir = e.wall === 'left' ? 1 : -1;
+      const px = e.wall === 'left' ? e.x + 4 : e.x;
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(e.w * S, e.h * S), mat);
-      pl.rotation.y = -Math.PI / 2; pl.position.copy(v3(e.x, e.y, z0 + e.h / 2)); g.add(pl);
-      const L = new THREE.PointLight(0xff8a3a, 3, 0, 2); L.position.copy(v3(e.x - 25, e.y, z0 + e.h / 2)); g.add(L);
-      for (const dy of [-e.w / 2 + 8, e.w / 2 - 8]) seg(g, [e.x + .5, e.y + dy, z0 + e.h], [e.x + .5, e.y + dy, H1 + ceilAt(e.y + dy) - 3], .15, MAT.cord, 4);
-      labels.push({ floor: 2, cat: 'media', text: 'Неон «Coffee Exchange»', pos: [e.x - 30, e.y, z0 + e.h + 22], cls: 'soft' });
+      pl.rotation.y = dir * Math.PI / 2; pl.position.copy(v3(px, e.y, z0 + e.h / 2)); g.add(pl);
+      const L = new THREE.PointLight(0xff8a3a, 4, 0, 2); L.position.copy(v3(px + dir * 30, e.y, z0 + e.h / 2)); g.add(L);
+      labels.push({ floor: 2, cat: 'media', text: 'Неон «Coffee Exchange»', pos: [px + dir * 30, e.y, z0 + e.h + 22], cls: 'soft' });
     }
     if (e.kind === 'transom') {                // короб изнутри за стеклом фрамуги, держится на распорной штанге
       const g = MD(1), W = e.cols * e.module.w, Hh = e.rows * e.module.h, yg = -VEST_D - T / 2, zc = TRANSOM.z0 + TRANSOM.h / 2;

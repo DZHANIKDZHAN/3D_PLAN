@@ -55,12 +55,13 @@ export const CATS = [
   { id:'tables',  name:'Столы и стулья' },
   { id:'curtain', name:'Шторы' },
   { id:'other',   name:'Склад, санузел, киоск' },
-  { id:'el',      name:'Электрика' },
+  { id:'el',      name:'Розетки и щит' },
+  { id:'wires',   name:'Провода' },
   { id:'vk',      name:'Вода и канализация' },
   { id:'media',   name:'Телевизоры и вывеска' },
 ];
 export const furnCat = f => f.floor === 1 ? 'work' : (f.type === 'sofa' || f.type === 'armchair') ? 'soft' : f.type === 'shelf' ? 'other' : 'tables';
-export const hiddenCats = new Set();
+export const hiddenCats = new Set(['wires']);   // провода по умолчанию скрыты — показываются кнопкой «Провода»
 
 /* препятствия: прямоугольники в плане, floor 1 или 2 */
 const box = (floor, f, cat) => { const q = (f.rot || 0) % 180 === 0, w = q ? f.w : f.d, d = q ? f.d : f.w; return { floor, cat, x0:f.x-w/2, x1:f.x+w/2, y0:f.y-d/2, y1:f.y+d/2 }; };
@@ -69,7 +70,7 @@ export const OBSTACLES = [
   { floor:1, cat:'guest', x0:GUEST.x0, x1:GUEST.vit.x0, y0:GUEST.yTop, y1:GUEST.yBack },
   { floor:1, cat:'guest', x0:GUEST.vit.x0, x1:GUEST.vit.x1, y0:GUEST.vit.y0, y1:GUEST.vit.y1 },
   ...furniture.map(f => box(f.floor, f, furnCat(f))),
-  ...equipment.filter(e => e.floor === 2 && e.d).map(e => box(2, e, 'other')),
+  ...equipment.filter(e => e.d && (e.floor === 2 || e.kind === 'kiosk')).map(e => box(e.floor, e, 'other')),
   ...fixtures.filter(f => f.floor === 2 && f.w).map(f => box(2, f, 'other')),
 ];
 export const blocked = (x, y, floor) => OBSTACLES.some(o => o.floor === floor && !hiddenCats.has(o.cat) &&

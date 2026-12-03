@@ -256,6 +256,8 @@ function guestBar(gp, m){
 }
 
 /* ---------- мебель 2 этажа ---------- */
+const VELOURS = {};
+const velourOf = hex => VELOURS[hex] ||= std({ color: new THREE.Color(hex), roughness: .97 });   // велюр другого цвета — одна копия на цвет
 function seatBlock(g, w, d, h, m){            // диван и кресло «Бета»: толстые боковины до пола, сиденье, приподнятая спинка
   const a = 13;
   for (const sx of [-1, 1]) lbox(g, sx > 0 ? w / 2 - a : -w / 2, sx > 0 ? w / 2 : -w / 2 + a, 1.5, h, -d / 2, d / 2, m.velour);
@@ -292,6 +294,13 @@ function smallTable(g, w, d, h, m, wheels){
 function rack(g, w, d, h, m){
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) lbox(g, sx * w / 2 - (sx > 0 ? 3 : 0), sx * w / 2 + (sx < 0 ? 3 : 0), 0, h, sz * d / 2 - (sz > 0 ? 3 : 0), sz * d / 2 + (sz < 0 ? 3 : 0), m.rack);
   for (const y of [8, 52, 96, 140, 184]) lbox(g, -w / 2, w / 2, y, y + 2, -d / 2, d / 2, m.board);
+}
+function tabletKiosk(g, w, d, h, m){          // планшет на стойке: основание, стойка, наклонный экран к залу (−z)
+  lbox(g, -w / 2 + 4, w / 2 - 4, 0, 1.5, -d / 2 + 2, d / 2 - 2, m.black);
+  lcyl(g, 3, 1.5, h - 30, 0, 4, m.graphite, 16);
+  const head = new THREE.Group(); head.position.set(0, h - 22, 2); head.rotation.x = -0.35; g.add(head);
+  lbox(head, -16, 16, -26, 26, -2, 2, m.black);
+  lbox(head, -14.5, 14.5, -24, 24, -2.2, -2, m.kioskScreen);
 }
 function kiosk(g, w, d, m){                   // киоск самообслуживания и урна с расходниками рядом
   lbox(g, -w / 2 + 2, -w / 2 + 40, 0, 100, -d / 2 + 2, d / 2 - 2, m.kiosk);
@@ -355,6 +364,9 @@ export function buildInterior(){
     else wasteCab(t, w, d, it.h, m);
   }
   for (const t of TABLES1) workTable(placed(C1('work'), t.x, t.y, 0, t.rot), t.w, t.d, t.h, m);
+  for (const e of EQUIPMENT) if (e.floor === 1 && e.kind === 'kiosk') tabletKiosk(placed(C1('other'), e.x, e.y, 0, e.rot), e.w, e.d, e.h, m);
+  { const k = EQUIPMENT.filter(e => e.floor === 1 && e.kind === 'kiosk');
+    if (k.length) labels.push({ floor: 1, cat: 'other', text: `Киоски самообслуживания ×${k.length}`, pos: [k[0].x - 20, (k[0].y + k.at(-1).y) / 2, 175], cls: 'soft' }); }
   for (const c of TOP_ITEMS) {
     const q = (c.rot || 0) % 180 === 0, lw = q ? c.w : c.d, ld = q ? c.d : c.w;
     const build = TOP_BUILD.find(([re]) => re.test(c.name));
@@ -369,7 +381,7 @@ export function buildInterior(){
   for (const f of FURNITURE) {
     if (f.floor !== 2) continue;   // 1 этаж — рабочие столы, выше
     const t = placed(C2(furnCat(f)), f.x, f.y, FLOOR2, f.rot);
-    if (f.type === 'sofa' || f.type === 'armchair') seatBlock(t, f.w, f.d, f.h || 72, m);
+    if (f.type === 'sofa' || f.type === 'armchair') seatBlock(t, f.w, f.d, f.h || 72, f.color ? { ...m, velour: velourOf(f.color) } : m);
     else if (f.type === 'chair') chair(t, f.w, f.d, f.h || 80, m);
     else if (f.type === 'shelf') rack(t, f.w, f.d, 200, m);
     else if (f.type === 'table' && f.w >= 150) bigTable(t, f.w, f.d, f.h || 75, m);
