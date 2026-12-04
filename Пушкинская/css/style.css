@@ -1,4 +1,4 @@
-/* Оформление страницы «Пушкинская». Цвета заданы переменными в :root (светлая тема) и в двух тёмных блоках. */
+/* Оформление страницы помещения «Тверская 19» (папка Пушкинская/). Цвета заданы переменными в :root (светлая тема) и в двух тёмных блоках. */
 /* layout: drafting table — the drawing takes the stage, a narrow measurement sheet sits on the right */
 :root{
   --bg:#eceeed; --panel:#fbfbfa; --ink:#17222b; --muted:#5a6670; --line:#d3d8d9;

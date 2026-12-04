@@ -17,6 +17,7 @@ import { BAR_ITEMS, BAR_LEN, BAR_GAP, GUEST, TABLES1, TOP_ITEMS, LOAD1 } from '.
 import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS, finishes as FINISHES } from '../data/otdelka.js';
+import { cameras as CAMERAS, detectors as DETECTORS, extinguishers as EXTINGUISHERS, firstAid as FIRST_AID, evacPlans as EVAC_PLANS } from '../data/bezopasnost.js';
 import { buildInterior } from './interior3d.js';
 import { INFO } from './info.js';
 
@@ -347,7 +348,7 @@ function buildScene(){
   /* ---- инженерия: щит, ввод воды и канализации (данные — data/elektrika.js, data/santehnika.js) ---- */
   for (const p of ELEC_POINTS) {
     const g = p.floor === 2 ? g2 : g1, z0 = p.floor === 2 ? H1 : 0;
-    // светильники, розетки, кабели, трубы, телевизоры, вывеска — js/eng3d.js (через interior3d.js)
+    // светильники, розетки, кабели, трубы, телевизоры, вывеска, камеры, датчики дыма, огнетушители, планы эвакуации — js/eng3d.js (через interior3d.js)
     if (p.type !== 'panel') continue;
     box(p.x, p.x + (p.d || 15), p.y - p.w/2, p.y + p.w/2, z0 + p.z - p.h/2, z0 + p.z + p.h/2, mat.panel, g).userData.info = INFO.panel();
     label(p.name || p.id, [p.x + 25, p.y, z0 + p.z + p.h/2 + 15], g);
@@ -798,6 +799,22 @@ function renderPlans(){
   $('cap-h2').textContent = `отметка +${H1} · сетка 1 м`;
 }
 
+/* строка «Безопасность» в списках под схемами — из data/bezopasnost.js; все места там — оценка эскиза */
+function idList(a){                       // ВН3, ВН4, ВН5 → «ВН3–ВН5»; иначе через запятую
+  const k = a.map(x => x.id), pre = s => s.replace(/\d+$/, ''), num = s => Number((s.match(/\d+$/) || [])[0]);
+  const run = k.length > 2 && k.every((s, i) => pre(s) === pre(k[0]) && (!i || num(s) === num(k[i - 1]) + 1));
+  return run ? `${k[0]}–${k.at(-1)}` : k.join(', ');
+}
+function safetyRow(floor, title){
+  const on = a => a.filter(x => x.floor === floor), w = (a, one, many) => a.length ? `${a.length > 1 ? many : one} ${idList(a)}` : '';
+  const cams = on(CAMERAS), det = on(DETECTORS);
+  const parts = [cams.length && `${w(cams, 'видеокамера', 'видеокамеры')} по Wi-Fi, к каждой только розетка`,
+    det.length && `${w(det, 'датчик дыма', 'датчики дыма')} на батарейках, без проводов`,
+    w(on(EXTINGUISHERS), 'огнетушитель', 'огнетушители'), w(on(FIRST_AID), 'аптечка', 'аптечки'),
+    ...on(EVAC_PLANS).map(p => `план эвакуации ${p.id} ${p.place}`)].filter(Boolean);
+  return parts.length ? `<li><b>${title}</b> — ${parts.join('; ')} <span class="est">места примерные</span></li>` : '';
+}
+
 /* список под планом 2 этажа: мебель одинаковых моделей вместе, затем перепланировка и санузел */
 function renderF2List(){
   const est = t => ` <span class="est">${t}</span>`, groups = new Map();
@@ -814,6 +831,7 @@ function renderF2List(){
   for (const p of PARTITIONS) if (p.floor === 2) rows.push(`<li><b>Новая стена</b> закрывает проход у склада — там будет ${p.room}: унитаз у ввода канализации, раковина у входа. ${p.entry ? p.entry[0].toUpperCase() + p.entry.slice(1) : 'Вход — уточнить'}</li>`);
   for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}</li>`);
   rows.push(`<li><b>Диваны и кресла у задней стены</b> — в 10 см от неё: за ними трасса воды и канализации</li>`);
+  rows.push(safetyRow(2, 'Безопасность'));
   $('f2-list').innerHTML = rows.join('');
 }
 
@@ -840,6 +858,7 @@ function renderBarList(){
   const sc = g.screen;
   rows.push(`<li><b>LED-экран</b> на фасаде под кассой — ${sc.cols}×${sc.rows} модуля ${sc.module.w}×${sc.module.h}, всего ${sc.w}×${sc.h}${est('положение примерное')}</li>`);
   if (g.passLeft < 60) rows.push(`<li><b>Проход за стойку</b> слева, между стойкой и лестницей, — всего ${cm(g.passLeft)}${est('решить')}</li>`);
+  rows.push(safetyRow(1, 'Безопасность на 1 этаже'));
   $('bar-list').innerHTML = rows.join('');
 }
 

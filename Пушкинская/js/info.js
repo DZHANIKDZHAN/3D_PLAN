@@ -1,9 +1,10 @@
 /* Карточки предметов для прогулки: что это, размеры, сколько потребляет, куда подключено.
-   Без 3D — берёт данные из data/ через js/engineering.js и js/bar.js; 3D-модули вешают карточку на предмет
-   (userData.info), а js/app.js показывает её, когда центральная точка в прогулке смотрит на предмет.
-   Карточка: { title, rows: [[подпись, значение], …] }. */
+   Без 3D — берёт данные из data/ через js/engineering.js и js/bar.js, безопасность — из data/bezopasnost.js;
+   3D-модули вешают карточку на предмет (userData.info), а js/app.js показывает её, когда центральная точка
+   в прогулке смотрит на предмет. Карточка: { title, rows: [[подпись, значение], …] }. */
 import { SOCKETS, GROUPS, PHASES, TOTAL, PANEL, LIGHT_LINES, LIGHT_FEEDS, supply, wiring } from './engineering.js';
 import { GUEST } from './bar.js';
+import { cameraSystem, detectorSpec, extinguisherSpec, evacExit } from '../data/bezopasnost.js';
 
 const n = v => String(Math.round(v * 100) / 100).replace('.', ',');
 const hz = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
@@ -20,6 +21,14 @@ const pw = it => it.power ? [['Потребляет', `${n(it.power)} кВт${it
 const wd = it => (it.water || it.drain) ? [['Подключение', [it.water && 'вода', it.drain && 'слив'].filter(Boolean).join(', ')]] : [];
 const note = it => it.note ? [['Примечание', cut(it.note)]] : [];
 const model = it => it.model ? [['Модель', cut(it.model, 90)]] : [];
+const fl2 = it => it.floor === 2 ? ' 2 этажа' : '';
+const low = s => s ? s[0].toLowerCase() + s.slice(1) : '';
+/* безопасность (data/bezopasnost.js): камера питается от своей розетки 230 В через адаптер 12 В из комплекта, видео — по Wi-Fi */
+function camFeed(c){
+  const s = SOCKETS.find(x => x.id === c.socket) || SOCKETS.find(x => (x.src || []).includes(c.id)), g = s && GROUPS.find(q => q.id === s.group);
+  return [['Питание', `230 В → адаптер 12 В${s ? `, розетка ${s.id}` : ''}`], ...(g ? [['Группа щита', `${g.id} (${g.code}, ${g.rcd || 'дифавтомат 30 мА'})`]] : [])];
+}
+const camType = () => { const t = cameraSystem.type, m = cameraSystem.make; return t.startsWith('IP-камера') ? t.replace('IP-камера', `IP-камера ${m}`) : `${t}, ${m}`; };
 
 export const INFO = {
   barItem: it => ({ title: `${it.id} · ${it.name}`, rows: [...model(it), ['Размер', size(it.length, it.depth, it.h)], ...pw(it), ...wd(it), ...feed(it.id), ...note(it)] }),
@@ -57,4 +66,24 @@ export const INFO = {
   cable: c => { const g = GROUPS.find(q => q.id === c.group), sub = c.id && c.id !== c.group ? c.id.split('-')[1] : '';
     const len = !g ? 0 : g.lights ? c.sw && (LIGHT_FEEDS.find(f => f.sw === c.sw) || {}).lenM : !sub && g.lenM;
     return { title: `Кабель ${c.group}${sub ? ' · ' + sub : c.sw ? ' · ' + c.sw : ''}`, rows: [['Группа', g ? g.name : c.group], ['Кабель', g ? g.cable : wiring.cable], ...(len ? [['Длина', `${len} м — оценка`]] : [])] }; },
+  /* ---- безопасность, этап 7 (data/bezopasnost.js): все места — оценка эскиза ---- */
+  camera: c => ({ title: `${c.id} · ${c.name}`, rows: [['Тип', camType()], ['Видит', c.view],
+    ['Установка', `${c.mount === 'beam' ? 'под балкой' : 'на стене, на кронштейне'}, ${hz(c.z)} от пола${fl2(c)} — оценка`],
+    ...camFeed(c), ['Запись', cameraSystem.record.replace(/^запись\s*—\s*/, '')], ['Сигнал', cameraSystem.check]] }),
+  // формулировка и пункт СП 486 — как в комментарии data/bezopasnost.js
+  detector: d => ({ title: `${d.id} · Датчик дыма`, rows: [['Тип', `${low(detectorSpec.name)} (${detectorSpec.mark.split(' (')[0]})`], ['Место', d.place],
+    ['Установка', `${d.slope ? 'на наклонной плоскости' : 'на потолке'}, ${hz(d.z)} от пола${fl2(d)} — оценка`],
+    ['Питание', `${detectorSpec.power.split(';')[0]}, проводов нет`],
+    ['Важно', 'автономные датчики не заменяют обязательную систему пожарной сигнализации (СП 486.1311500.2020, п. 4.10, табл. 3, поз. 48) — нужен проект АПС'],
+    ...note(d)] }),
+  extinguisher: e => ({ title: `${e.id} · ${extinguisherSpec.name}`, rows: [['Марка', extinguisherSpec.mark], ['Место', e.place],
+    ['Высота', `верх корпуса ${hz(e.z)} от пола${fl2(e)} — не выше 1,5 м (ППР, п. 409)`], ['Примечание', `${extinguisherSpec.note}; тип и место — оценка`]] }),
+  firstAid: a => ({ title: `${a.id} · Аптечка первой помощи`, rows: [['Место', a.place], ['Высота', `верх ${hz(a.z)} от пола${fl2(a)} — оценка`], ...note(a)] }),
+  // face — куда смотрит читающий: 90 — вглубь, план без поворота; иначе план повёрнут
+  evacPlan: p => { const turn = (((p.face ?? 90) - 90) % 360 + 360) % 360;
+    return { title: `${p.id} · План эвакуации, ${p.floor} этаж`, rows: [['Размер', `${n(p.w)} × ${n(p.h)} см`], ['Место', p.place],
+      ['Центр', `${hz(p.z)} от пола${fl2(p)} — оценка`], ['Изготовление', 'по ГОСТ 34428-2018, фотолюминесцентный — см. лист ПЭ альбома'],
+      ['Ориентация', `как стоит читающий${turn ? ` — план повёрнут на ${turn}°` : ''}`],
+      ['Выход', `${p.floor !== evacExit.floor ? 'вниз по лестнице, ' : ''}через тамбур ${evacExit.name.replace(/^Выход\s*/, '')}`],
+      ...(p.alt ? [['Примечание', cut(p.alt)]] : [])] }; },
 };

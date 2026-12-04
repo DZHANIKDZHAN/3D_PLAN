@@ -6,17 +6,19 @@ import { supply, groups, points, panel, panelInput, wiring, lines, lightLines } 
 import { barLine, counterTop, equipment } from '../data/oborudovanie.js';
 import { guestBar } from '../data/mebel.js';
 import { fixtures } from '../data/santehnika.js';
+import { cameras } from '../data/bezopasnost.js';
 import { H1 } from './geometry.js';
 
+// всё, что может стоять в src у розетки: оборудование, приборы ВК, камеры видеонаблюдения (этап 7)
+export const CONSUMERS = [...barLine.items, ...counterTop, ...equipment, ...fixtures, ...cameras];
 const kwOf = id => {
   if (id === 'витрина') return guestBar.vitrine.power || 0;
-  const all = [...barLine.items, ...counterTop, ...equipment, ...fixtures];
-  const it = all.find(i => i.id === id);
+  const it = CONSUMERS.find(i => i.id === id);
   return it ? (it.power || 0) : 0;
 };
 const nameOf = id => {
   if (id === 'витрина') return `Витрина ${guestBar.vitrine.model}`;
-  const it = [...barLine.items, ...counterTop, ...equipment, ...fixtures].find(i => i.id === id);
+  const it = CONSUMERS.find(i => i.id === id);
   return it ? `${it.name}${it.model ? ' ' + it.model : ''}` : id;
 };
 const r2 = v => Math.round(v * 100) / 100;

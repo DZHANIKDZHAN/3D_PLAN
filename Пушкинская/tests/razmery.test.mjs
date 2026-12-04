@@ -1,13 +1,16 @@
 // Проверка размеров: node tests/razmery.test.mjs (из папки помещения или из корня репозитория).
 // Печатает всё, что рассчитано из data/razmery.js, и ищет противоречия. Код выхода 1 — есть ошибки.
-// Заодно строит все чертежи, чтобы убедиться, что они собираются без ошибок.
+// Заодно строит все чертежи, чтобы убедиться, что они собираются без ошибок: как на сайте (см) и в режимах листов альбома (мм).
 import * as G from '../js/geometry.js';
-import { planF1, planF2, sectionA, sectionB, planBar, elevGuest } from '../js/plans.js';
+import { planF1, planF2, sectionA, sectionB, planBar, elevGuest, PAPER, basePlan } from '../js/plans.js';
 import * as B from '../js/bar.js';
 import { furniture } from '../data/mebel.js';
 import { equipment } from '../data/oborudovanie.js';
 import * as SH from '../js/sheets.js';
 import * as E from '../js/engineering.js';
+import { safetyPlan, evacMaket, safetyKeyPlan } from '../js/safety-sheets.js';   // листы СВН, ПС, ПЭ
+import { vkAxo } from '../js/vk-schemes.js';                                      // схемы систем ВК
+import { panelFront } from '../js/panel-sheet.js';                                // щит ЩР-1: вид спереди
 
 const { D } = G;
 let errors = 0, warns = 0;
@@ -131,10 +134,43 @@ for (const [name, f] of [['план 1 этажа', planF1], ['план 2 эта�
   ['ЭО 1 этажа', () => SH.elecPlan(1, 'eo')], ['ЭО 2 этажа', () => SH.elecPlan(2, 'eo')], ['ЭМ 1 этажа', () => SH.elecPlan(1, 'em')], ['ЭМ 2 этажа', () => SH.elecPlan(2, 'em')],
   ['однолинейная схема', SH.singleLine], ['ВК 1 этажа', SH.vkPlan1], ['ВК 2 этажа', SH.vkPlan2], ['развёртка бара', SH.barWall],
   ['гостевой бар сверху', SH.gbPlan], ['гостевой бар от бариста', SH.gbBack], ['гостевой бар разрез', SH.gbSection], ['мебель виды', () => SH.furnSheet('seats')], ['стеллаж и столы', () => SH.furnSheet('work')], ['вход и вывеска', SH.facadeSign], ['узел фрамуги', SH.transomNode],
-  ['правая стена 1 этажа', SH.wallRight1], ['стена фасада 2 этажа', SH.wall2Front], ['задняя стена 2 этажа', SH.wall2Back], ['левая стена 2 этажа', SH.wall2Left], ['расстановка мебели 2 этажа', SH.furnPlan2]]) {
+  ['правая стена 1 этажа', SH.wallRight1], ['стена фасада 2 этажа', SH.wall2Front], ['задняя стена 2 этажа', SH.wall2Back], ['левая стена 2 этажа', SH.wall2Left], ['расстановка мебели 2 этажа', SH.furnPlan2],
+  // 04.12.2026: новые чертежи — вызов без лишних аргументов
+  ['видеонаблюдение 1 этажа', () => safetyPlan(1, 'svn')], ['видеонаблюдение 2 этажа', () => safetyPlan(2, 'svn')],
+  ['извещатели 1 этажа', () => safetyPlan(1, 'ps')], ['извещатели 2 этажа', () => safetyPlan(2, 'ps')],
+  ['план эвакуации ПЭ1', () => evacMaket('ПЭ1')], ['план эвакуации ПЭ2', () => evacMaket('ПЭ2')],
+  ['ключевой план 1 этажа', () => safetyKeyPlan(1)], ['ключевой план 2 этажа', () => safetyKeyPlan(2)],
+  ['схема системы В1', () => vkAxo('В1')], ['схемы систем К1, К1Н', () => vkAxo('К')], ['щит ЩР-1 спереди', () => panelFront()],
+  ['подоснова 1 этажа', () => basePlan(1)], ['подоснова 2 этажа', () => basePlan(2)]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }
+
+// Чертежи в режимах листов альбома: как их вызывает docs/docs.js (масштаб листа, размеры в мм). Листы целиком — только в браузере.
+PAPER.units = 'mm';
+for (const [name, f] of [['АР-план 1 этажа', () => planF1({ album: true, scale: 25 })], ['АР-план 2 этажа', () => planF2({ album: true, scale: 40 })],
+  ['АР-разрез А–А', () => sectionA({ scale: 50 })], ['АР-разрез Б–Б', () => sectionB({ scale: 50 })], ['ТХ-план бара', () => planBar({ album: true, scale: 20 })],
+  ['ЭО 1 этажа, лист', () => SH.elecPlan(1, 'eo', { scale: 25 })], ['ЭО 2 этажа, лист', () => SH.elecPlan(2, 'eo', { scale: 40 })],
+  ['ЭМ 1 этажа, лист', () => SH.elecPlan(1, 'em', { scale: 25 })], ['ЭМ 2 этажа, лист', () => SH.elecPlan(2, 'em', { scale: 40 })],
+  ['однолинейная схема, лист', SH.singleLine], ['ВК 1 этажа, лист', SH.vkPlan1], ['ВК 2 этажа, лист', SH.vkPlan2],
+  ['ТХ-развёртка бара', () => SH.barWall('tx', { scale: 20 })], ['ЭМ-развёртка бара', () => SH.barWall('em', { scale: 20 })],
+  ['ЭМ-правая стена 1 этажа', () => SH.wallRight1('em', { scale: 25 })], ['ЭМ-стена фасада 2 этажа', () => SH.wall2Front('em', { scale: 40 })],
+  ['ЭМ-задняя стена 2 этажа', () => SH.wall2Back('em', { scale: 40 })], ['ВК-задняя стена 2 этажа', () => SH.wall2Back('vk')],
+  ['АИ-левая стена 2 этажа', () => SH.wall2Left('ai', { scale: 25 })], ['АИ-расстановка мебели', () => SH.furnPlan2({ scale: 40 })],
+  ['АИ-мебель виды', () => SH.furnSheet('seats', { scale: 25 })], ['АИ-стеллаж и столы', () => SH.furnSheet('work', { scale: 20 })],
+  ['гостевой бар сверху, лист', SH.gbPlan], ['гостевой бар разрез, лист', SH.gbSection], ['гостевой бар спереди, лист', elevGuest], ['гостевой бар от бариста, лист', SH.gbBack],
+  ['АР-вход и вывеска', () => SH.facadeSign({ scale: 20 })], ['АР-узел фрамуги', () => SH.transomNode({ scale: 10 })],
+  ['ВК-фрагмент В1', () => vkAxo('В1', { scale: 25, frag: true })], ['ВК-фрагмент К', () => vkAxo('К', { scale: 20, frag: true })],
+  ['СВН 1 этажа, лист', () => safetyPlan(1, 'svn', { scale: 50 })], ['СВН 2 этажа, лист', () => safetyPlan(2, 'svn', { scale: 50 })],
+  ['ПС 1 этажа, лист', () => safetyPlan(1, 'ps', { scale: 50, margin: 5 })], ['ПС 2 этажа, лист', () => safetyPlan(2, 'ps', { scale: 50, margin: 5 })],
+  ['ПЭ-ключевой план 1 этажа', () => safetyKeyPlan(1, { scale: 100 })], ['ПЭ-ключевой план 2 этажа', () => safetyKeyPlan(2, { scale: 100 })],
+  ['ПЭ1, лист', () => evacMaket('ПЭ1')], ['ПЭ2, лист', () => evacMaket('ПЭ2')], ['ЭМ-щит, лист', () => panelFront({ scale: 2.5 })],
+  ['ключевой план 1 этажа, экспликация', () => basePlan(1, { scale: 100, roomStyle: 'key', margin: 2 })],
+  ['ключевой план 2 этажа, экспликация', () => basePlan(2, { scale: 100, roomStyle: 'key', margin: 2 })]]) {
+  try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name} (альбом, мм): в чертеже NaN или undefined`); }
+  catch (e) { ok(false, `${name} (альбом, мм): не строится — ${e.message}`); }
+}
+PAPER.units = 'cm';
 
 console.log(errors ? `\nОшибок: ${errors}, замечаний: ${warns}` : `\nРазмеры согласованы${warns ? `, замечаний: ${warns}` : ''}. Чертежи строятся.`);
 if (errors) process.exit(1);

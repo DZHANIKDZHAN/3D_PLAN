@@ -94,3 +94,119 @@
 
 /* пояснение под таблицей */
 .tnote{font-size:2.4mm;line-height:1.35;margin:1.5mm 0 0;color:#333}
+
+/* ===== Чертежи на бумаге, 04.12.2026 (ГОСТ 2.303, 2.304; спецификация альбома, разделы B2–B4) =====
+   Только внутри листа .a3 — сайт (css/style.css) не меняется. Толщины — в мм бумаги: у линий vector-effect
+   non-scaling-stroke, поэтому при печати A3 (масштаб листа 1) они выходят ровно такими.
+   S 0,5 — предмет листа; M 0,35 — второстепенное; T 0,25 — размеры, выноски, остекление; контекст 0,2 серым.
+   Цвет не несёт смысла (печать в ч/б): исключения — оценка «≈» (оранжевый) и планы эвакуации (ГОСТ 34428). */
+.a3 .plan text{font-family:var(--f-body)}
+.a3 .plan :is(line,polyline,polygon,path,rect,circle,ellipse){vector-effect:non-scaling-stroke}
+.a3 .plan .grid,.a3 .plan .walk,.a3 .plan .ah{display:none}
+.a3 .plan .faint{opacity:1}
+/* S — предмет листа */
+.a3 .plan :is(.sk,.skW,.skP,.sw,.pnl,.lt,.eq,.fu,.gb,.wn,.cam,.det,.peR,.aidS){stroke:#000;stroke-width:.5mm}
+.a3 .plan :is(.skL,.cab,.pB,.pK,.pKn){stroke:#000;stroke-width:.5mm;stroke-dasharray:none}
+.a3 .plan :is(.sk,.sw,.lt,.eq,.fu,.gb,.cam,.det,.peR,.aidS){fill:#fff;fill-opacity:1}
+.a3 .plan :is(.skW,.skP,.pnlF,.drop,.camL,.extS,.outB,.ldrDot,.ink){fill:#000}
+.a3 .plan .pnl{fill:#fff;stroke:none}
+.a3 .plan .wn{fill:#9a9a9a;fill-opacity:1}
+/* трубы: сплошные 0,5; система читается по коду в разрыве линии (В1, К1, К1Н); на экране — тёмные оттенки */
+.a3 .plan .pB{stroke:#0b4fa8}
+.a3 .plan :is(.pK,.pKn){stroke:#3d2a14}
+.a3 .plan .pBSt{fill:#0b4fa8}.a3 .plan :is(.pKSt,.pKnSt){fill:#3d2a14}
+.a3 .plan text.pBT{fill:#0b4fa8}.a3 .plan :is(text.pKT,text.pKnT){fill:#3d2a14}
+.a3 .plan .outK{fill:#fff;stroke:#000;stroke-width:.35mm}
+.a3 .plan :is(.pumpR,.filtR,.binR,.shelfR){fill:#fff;fill-opacity:1;stroke:#000;stroke-width:.35mm}
+/* ВК (W2, 04.12.2026): линии уровня полов на схемах — тонкие серые штрихпунктиром; граница фрагмента — штрихпунктир 0,25;
+   стрелка уклона — залитая */
+.a3 .plan .vkRef{stroke:#8c8c8c;stroke-width:.25mm;stroke-dasharray:6mm 1.5mm 1mm 1.5mm;fill:none}
+.a3 .plan .vkFrag{stroke:#000;stroke-width:.25mm;stroke-dasharray:6mm 1.5mm 1mm 1.5mm;fill:none}
+.a3 .plan .vkArr{fill:#000;stroke:none}
+/* M — второстепенное 0,35 */
+.a3 .plan :is(.cabL,.cabZ,.ltx,.rail,.curt,.sec,.tvR,.scr,.led,.cove,.lvl,.vglass,.teq,.neonL){stroke:#000;stroke-width:.35mm}
+.a3 .plan .cabL{stroke-dasharray:3mm 1.2mm}
+.a3 .plan .cove{stroke-dasharray:1mm .8mm}
+.a3 .plan .led{stroke-dasharray:1.5mm .8mm}
+.a3 .plan .sec{stroke-dasharray:6mm 1.5mm 1mm 1.5mm}
+.a3 .plan :is(.tvR,.scr,.vglass,.teq){fill:#fff;fill-opacity:1}
+.a3 .plan .ltIn{stroke:#000;stroke-width:.25mm}
+.a3 .plan .ltRail{fill:#000;stroke:#000;stroke-width:.25mm}
+.a3 .plan .sheet{fill:#d9d9d9;stroke:#000;stroke-width:.35mm}
+.a3 .plan .top{fill:#bfbfbf;stroke:#000;stroke-width:.35mm}
+.a3 .plan .fub{fill:#bfbfbf;fill-opacity:1}
+.a3 .plan .sign{fill:#fff;stroke:#000;stroke-width:.5mm}
+.a3 .plan .fx{fill:#fff;stroke:#000;stroke-width:.25mm}
+.a3 .plan .shelf{fill:none;stroke:#000;stroke-width:.25mm;stroke-dasharray:2mm 1mm}
+/* T — размеры, выноски, остекление 0,25; засечки 0,5 */
+.a3 .plan :is(.dl,.thin,.glass,.muted,.skLead,.ldr,.lvlE,.hatch,.aidX){stroke:#000;stroke-width:.25mm;fill:none}
+.a3 .plan .skLead{stroke-dasharray:none}
+.a3 .plan .dl.tick{stroke-width:.5mm}
+.a3 .plan .glass{stroke:#000}
+/* стены: АР — тёмная заливка; на листах разделов (обёртка .wT от baseLayer) — светло-серая подоснова */
+.a3 .plan .w{fill:#3a3a3a;stroke:none}
+.a3 .plan .wT .w{fill:#e6e6e6;stroke:#707070;stroke-width:.25mm}
+.a3 .plan .wT :is(.thin,.glass){stroke:#707070;stroke-width:.2mm}
+.a3 .plan .st{fill:#fff}
+.a3 .plan .tr{stroke:#000;stroke-width:.25mm}
+.a3 .plan .wT .tr{stroke:#8c8c8c;stroke-width:.2mm}
+.a3 .plan .wT :is(.rail,.stGhost){stroke:#8c8c8c;stroke-width:.2mm}
+.a3 .plan .stGhost{stroke:#707070;stroke-width:.25mm;stroke-dasharray:3mm 1.5mm}
+.a3 .plan .vd,.a3 .plan .ghost{fill:#f2f2f2;opacity:1}
+/* штрих: над головой (край марша, балки, край перекрытия) и выше плоскости разреза (ГОСТ 21.501, п. 5.3.4) */
+.a3 .plan .dash{stroke:#707070;stroke-width:.25mm;stroke-dasharray:3mm 1.5mm;fill:none}
+.a3 .plan .above{stroke:#707070;stroke-width:.25mm;stroke-dasharray:8mm 1.5mm 1mm 1.5mm 1mm 1.5mm;fill:none}
+/* контекст — тонкий серый контур без заливки (обёртка .ctx; старые группы .faint — так же) */
+.a3 .plan :is(.ctx,.faint) :is(rect,polygon,polyline,line,path,circle,ellipse){fill:none;stroke:#8c8c8c;stroke-width:.2mm;stroke-dasharray:none}
+.a3 .plan :is(.ctx,.faint) text{fill:#6b6b6b;font-weight:400}
+.a3 .plan .ol{fill:none;stroke:#8c8c8c;stroke-width:.2mm}
+/* текст на чертежах: предмет — чёрный; контекст и имена помещений — серый #6b6b6b; оценка — оранжевый */
+.a3 .plan :is(.lbl,.dt,.skT,.skH,.ltT,.tvT,.cabT,.secT,.ft,.curtT,.neonT,.scrT,.pNote,.lvlT,.tg,.tgS,.detT){fill:#000}
+.a3 .plan text.signT{fill:#000;stroke:none}
+.a3 .plan :is(.dt.q,.lvlT.q,.tg.q,.tgS.q){fill:#a85a00}
+.a3 .plan :is(.tg,.detT,.rmN){font-weight:600}
+.a3 .plan :is(.tg,.tgS,.lvlT,.ctxT,.rmS,.rmNt){paint-order:stroke;stroke:#fff;stroke-width:.35em;stroke-linejoin:round}
+.a3 .plan :is(.ctxT,.rmS){fill:#6b6b6b}
+/* номера помещений: на АР — Ø12, номер 4 мм; на листах разделов — Ø7 серым */
+.a3 .plan .rmC{fill:#fff;stroke:#000;stroke-width:.35mm}
+.a3 .plan .rmN{fill:#000}
+.a3 .plan .rmCt{fill:#fff;stroke:#8c8c8c;stroke-width:.25mm}
+.a3 .plan .rmNt{fill:#6b6b6b;font-weight:600}
+/* камеры, извещатели, планы эвакуации, огнетушители на планах */
+.a3 .plan .camSec{fill:#f2f2f2;stroke:#707070;stroke-width:.25mm}
+.a3 .plan .extS{stroke:#000;stroke-width:.25mm}
+/* однолинейная схема — монохром: N и PE различаются типом линии */
+.a3 .plan.sl :is(.slN0,.slPE){stroke:#000}
+.a3 .plan.sl .slC{fill:#000}
+
+/* заголовок чертежа без подчёркивания (ГОСТ Р 21.101, п. 5.5.16); масштаб — рядом */
+.a3 .ftitle{font:600 5mm/1.2 var(--f-body);margin:0 0 2mm;text-decoration:none}
+.a3 .ftitle span{font-size:3.6mm;font-weight:400;margin-left:3mm}
+.a3 h3{font-size:4.2mm}
+.a3 h4{font-size:3.6mm}
+/* текст листа — не меньше 2,6 мм */
+.a3 .notes{font-size:3mm}
+.a3 .notes.small{font-size:2.7mm}
+.a3 .tb{font-size:2.9mm}
+.a3 .tb.f25,.a3 .tb.f22{font-size:2.7mm}
+.a3 .tb.tight td,.a3 .tb.tight th{padding:.35mm 1.2mm}
+.a3 .tb td.r{text-align:right}
+.a3 .tb.lgd td{font-size:2.9mm}
+.a3 .tb.lgd td.sym{width:20mm;padding:.6mm 0}
+.a3 .tb.lgd .plan.lgs{width:18mm;height:8mm}
+.a3 .tnote{font-size:2.6mm}
+.a3 .lstnote{font-size:2.9mm;margin:1.5mm 0 0}
+.a3 .disc,.a3 .fmt{font-size:2.6mm}
+/* рамка предупреждения: 0,7 мм, текст 3,6 мм полужирный */
+.a3 .warnbox{border:.7mm solid #000;padding:2mm 3mm;font:600 3.6mm/1.35 var(--f-body);box-sizing:border-box}
+/* временное тело листа, который ещё в работе */
+.a3 .wip{font-size:4mm;color:#a85a00}
+/* W5 (общие листы, АР, АИ): шифр на титуле — шрифтом текста (C-0); в ведомости отделки «не выбран» — оранжевым, как оценки */
+.title-page .tp-code{font:600 6mm var(--f-body)}
+.a3 .tb td.q{color:#a85a00}
+/* W1 (листы ЭО и ЭМ, 04.12.2026): кружок гнезда розетки на развёртке; кабели групп одной линией без зазоров на стыках;
+   граница щита на однолинейной схеме — штрихпунктир 0,35; аппарат под вопросом — штрих 0,25 */
+.a3 .plan .skC{fill:#fff;stroke:#000;stroke-width:.25mm}
+.a3 .plan polyline.run{stroke-linecap:square;fill:none}
+.a3 .plan.sl .slPan{fill:none;stroke:#000;stroke-width:.35mm;stroke-dasharray:6mm 1.5mm 1mm 1.5mm}
+.a3 .plan.sl .slDash{fill:none;stroke:#000;stroke-width:.25mm;stroke-dasharray:2mm 1mm}

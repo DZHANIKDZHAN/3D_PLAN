@@ -1,14 +1,18 @@
 /* 3D инженерии: светильники, розетки и выключатели, ретро-кабель на изоляторах, трубы воды и канализации,
-   сололифт и фильтр, телевизоры и вывеска. Данные — data/elektrika.js, data/santehnika.js, data/oborudovanie.js.
-   Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, vk, media).
+   сололифт и фильтр, телевизоры и вывеска; безопасность — камеры, датчики дыма, огнетушители, аптечка, планы эвакуации.
+   Данные — data/elektrika.js, data/santehnika.js, data/oborudovanie.js, data/bezopasnost.js.
+   Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, wires, vk, media, safe).
    Координаты данных — см: X вдоль фасада, Y вглубь, Z от пола своего этажа; в three.js (X·S, Z·S, −Y·S). */
 import * as THREE from 'three';
-import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight, VEST_X0, VEST_D, T, DOOR_U0, DOOR_U1, TRANSOM } from './geometry.js';
+import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight, VEST_X0, VEST_D, T, DOOR_U0, DOOR_U1, TRANSOM,
+  L1, R1, BACK_W, DEPTH2, STORE_Y, STORE_T, BEAMS, STORE_BEAMS, BEAM_Z, soffitAt, F1, F2 } from './geometry.js';
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { CABLES, laneOf, SOCKETS } from './engineering.js';
 import { INFO } from './info.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
+import { cameras as CAMERAS, detectors as DETECTORS, extinguishers as EXTINGUISHERS, firstAid as FIRST_AID,
+  evacPlans as EVAC_PLANS, evacRoutes as EVAC_ROUTES } from '../data/bezopasnost.js';
 
 const S = 0.01;
 const v3 = (x, y, z) => new THREE.Vector3(x * S, z * S, -y * S);
@@ -30,6 +34,12 @@ const MAT = {
   'В1': std({ color: 0x1f6fd1, roughness: .4 }),
   'К1': std({ color: 0x8a7a68, roughness: .6 }),
   'К1Н': std({ color: 0xa0522d, roughness: .55 }),
+  cam: std({ color: 0xf2f2ee, roughness: .35 }),                       // корпус камеры, датчик дыма, аптечка
+  lens: std({ color: 0x0b0c0e, roughness: .15, metalness: .6 }),       // стекло объектива
+  led: std({ color: 0xff3030, emissive: 0xff2020, emissiveIntensity: 1.5 }),   // индикатор датчика дыма
+  ext: std({ color: 0xc8161e, roughness: .35 }),                       // огнетушитель, крест аптечки
+  metal: std({ color: 0x8d9296, roughness: .3, metalness: .7 }),       // головка огнетушителя, кронштейн
+  frame: std({ color: 0xc9ccce, roughness: .4, metalness: .5 }),       // рамка плана эвакуации
 };
 
 function canvasMat(w, h, draw, emissive = 1){
@@ -87,6 +97,61 @@ const transomMat = () => canvasMat(512, 128, (g, w, h) => {
   for (let c = 1; c < 4; c++) { g.beginPath(); g.moveTo(w * c / 4, 0); g.lineTo(w * c / 4, h); g.stroke(); }
   g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
 }, 1.2);
+/* план эвакуации (ГОСТ 34428-2018): светлая основа, зелёная рамка, контур этажа, пути — зелёные стрелки
+   по data/bezopasnost.js (evacRoutes), «Вы здесь». Ориентация — как стоит читающий: взгляд по face — вверх листа. */
+const OBJ_CODE = 'Тверская 19';   // код объекта, как OBJ.code в docs/docs.js
+function evacMat(p){
+  const G = '#00843D', a = (p.face ?? 90) * Math.PI / 180, f = [Math.cos(a), Math.sin(a)], r = [f[1], -f[0]];
+  const map = q => [q[0] * r[0] + q[1] * r[1], -(q[0] * f[0] + q[1] * f[1])];          // план → лист: вправо и вниз
+  const walls = p.floor === 1 ? F1 : F2;
+  const grey = p.floor === 1 ? [[0, 0], [SW, 0], [SW, back1(SW)], [0, L1]]             // лестница
+    : [[0, 0], [RAIL_X, 0], [RAIL_X, FLIGHT_Y], [W1, FLIGHT_Y], [W1, back2(W1)], [0, DEPTH2]];   // второй свет и лестница
+  const thin = p.floor === 2 ? [[[STORE_X, 0], [STORE_X, back2(STORE_X)]], [[STORE_X, STORE_Y], [LEN2, STORE_Y]]] : [];   // склад, санузел
+  const routes = EVAC_ROUTES.filter(q => q.floor === p.floor).map(q => q.points);
+  const onSeg = (q, A, B) => { const dx = B[0] - A[0], dy = B[1] - A[1], t = Math.max(0, Math.min(1, ((q[0] - A[0]) * dx + (q[1] - A[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(A[0] + t * dx - q[0], A[1] + t * dy - q[1]) < 1; };
+  // выход — конец пути, который не продолжается другим путём
+  const isExit = q => !routes.some(R => R.at(-1) !== q && Math.hypot(q[0] - R.at(-1)[0], q[1] - R.at(-1)[1]) > 1 && R.some((A, i) => i && onSeg(q, R[i - 1], A)));
+  return canvasMat(768, 512, (g, w, h) => {
+    const font = (k, s) => `${k} ${s}px "Manrope", "Segoe UI", sans-serif`;
+    g.fillStyle = '#fbfcf3'; g.fillRect(0, 0, w, h);
+    g.fillStyle = G; g.fillRect(0, 0, w, 72);
+    g.strokeStyle = G; g.lineWidth = 16; g.strokeRect(8, 8, w - 16, h - 16);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff'; g.font = font(800, 40); g.fillText('ПЛАН ЭВАКУАЦИИ', w / 2, 42);
+    g.fillStyle = '#1e2b23'; g.font = font(600, 26); g.fillText(`${OBJ_CODE} · ${p.floor} этаж`, w / 2, h - 40);
+    const B = { x0: 44, x1: w - 44, y0: 96, y1: h - 72 };                                 // поле плана
+    const pts = [...walls, ...routes.flat(), [p.x, p.y]].map(map), us = pts.map(q => q[0]), vs = pts.map(q => q[1]);
+    const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    const s = Math.min((B.x1 - B.x0) / (u1 - u0), (B.y1 - B.y0) / (v1 - v0));
+    const X = q => { const m = map(q); return [(B.x0 + B.x1) / 2 + (m[0] - (u0 + u1) / 2) * s, (B.y0 + B.y1) / 2 + (m[1] - (v0 + v1) / 2) * s]; };
+    const path = (list, close) => { g.beginPath(); list.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](...X(q))); if (close) g.closePath(); };
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    path(walls, true); g.fillStyle = '#ffffff'; g.fill();
+    path(grey, true); g.fillStyle = '#dfe3dc'; g.fill();
+    g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#2a2f2c';
+    g.lineWidth = 6; path(walls, true); g.stroke();
+    g.lineWidth = 3; thin.forEach(q => { path(q); g.stroke(); });
+    g.lineWidth = 6;
+    for (const q of routes) {
+      const [ax, ay] = X(q.at(-2)), [bx, by] = X(q.at(-1)), t = Math.atan2(by - ay, bx - ax);
+      g.strokeStyle = G; g.fillStyle = G; path(q); g.stroke();
+      g.beginPath(); g.moveTo(bx + 6 * Math.cos(t), by + 6 * Math.sin(t));
+      for (const k of [-.5, .5]) g.lineTo(bx - 18 * Math.cos(t + k), by - 18 * Math.sin(t + k));
+      g.closePath(); g.fill();
+      if (!isExit(q.at(-1))) continue;
+      g.font = font(700, 20);                                                         // табличка сбоку от острия, к середине поля
+      const txt = p.floor === 1 ? 'ВЫХОД' : 'ВНИЗ, К ВЫХОДУ', tw = g.measureText(txt).width + 16;
+      const sx = -Math.sin(t), sy = Math.cos(t), sg = sx * ((B.x0 + B.x1) / 2 - bx) + sy * ((B.y0 + B.y1) / 2 - by) < 0 ? -1 : 1;
+      const cx = clamp(bx + sg * sx * (tw / 2 + 12), B.x0 + tw / 2, B.x1 - tw / 2), cy = clamp(by + sg * sy * 26, B.y0 + 14, B.y1 - 14);
+      g.fillRect(cx - tw / 2, cy - 14, tw, 28); g.fillStyle = '#fff'; g.fillText(txt, cx, cy + 1);
+    }
+    const [hx, hy] = X([p.x, p.y]);                                                   // план висит на стене — она всегда сверху точки
+    g.fillStyle = '#d32f2f'; g.beginPath(); g.arc(hx, hy, 10, 0, Math.PI * 2); g.fill();
+    g.font = font(700, 18); const right = hx + 12 + g.measureText('Вы здесь').width > B.x1;
+    g.textAlign = right ? 'right' : 'left'; g.fillText('Вы здесь', hx + (right ? -12 : 12), Math.max(B.y0 + 10, hy - 20));
+  }, .35);
+}
 
 /* отрезок-цилиндр между двумя точками (в см плана) */
 const sub = (parent, info) => { const g = new THREE.Group(); g.userData.info = info; parent.add(g); return g; };   // группа с карточкой предмета
@@ -119,6 +184,27 @@ function hangTop(p){
   if (p.x > SW && p.x < RAIL_X && p.y < FLIGHT_Y) return H1 + ceilAt(p.y);
   if (p.y > FLIGHT_Y) return underFlight(p.x);
   return H1 - SLAB;
+}
+/* предмет безопасности на стене: нормаль внутрь и точка на грани стены (если до грани меньше 5 см — вплотную).
+   wall из данных: front | back | left | right | store (стена склада — со стороны склада или зала);
+   без wall — по face (куда смотрит читающий, градусы как aim) или ближайшая стена (wallNormal) */
+const WALL_N = { front: [0, 1], back: [0, -1], left: [1, 0], right: [-1, 0] };
+function onWall(p){
+  const fa = p.face == null ? null : p.face * Math.PI / 180;
+  const n = p.wall === 'store' ? [p.x > STORE_X ? 1 : -1, 0] : WALL_N[p.wall]
+    || (fa !== null ? [-Math.round(Math.cos(fa)), -Math.round(Math.sin(fa))] : wallNormal({ ...p, mount: 'wall' }));
+  if (!n) return null;
+  const near = (v, ...w) => w.find(q => Math.abs(v - q) < 5) ?? v;
+  const xr = p.floor === 1 ? W1 + (BACK_W - W1) * p.y / R1 : LEN2;    // правая стена: на 1 этаже чуть наклонена
+  return { n,
+    x: n[0] > 0 ? near(p.x, 0, STORE_X + STORE_T) : n[0] < 0 ? near(p.x, xr, STORE_X) : p.x,
+    y: n[1] > 0 ? near(p.y, 0) : n[1] < 0 ? near(p.y, p.floor === 1 ? back1(p.x) : back2(p.x)) : p.y };
+}
+/* коробка на стене: lw — вдоль стены (по центру точки), z0…z1 — по высоте, d0…d1 — от стены по нормали n */
+function wallBox(parent, x, y, n, lw, z0, z1, d0, d1, m){
+  if (n[0]) { const a = x + n[0] * d0, b = x + n[0] * d1; return boxAt(parent, Math.min(a, b), Math.max(a, b), y - lw / 2, y + lw / 2, z0, z1, m); }
+  const a = y + n[1] * d0, b = y + n[1] * d1;
+  return boxAt(parent, x - lw / 2, x + lw / 2, Math.min(a, b), Math.max(a, b), z0, z1, m);
 }
 
 export function buildEngineering({ C1, C2, g1, g2, labels }){
@@ -302,5 +388,78 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     for (const z of [z0 + 15, z0 + tv[0].h - 15]) boxAt(MD(1), x0, x1, yb, FLIGHT_Y, z - 2, z + 2, MAT.tvFrame);   // к боковине марша
     for (const x of [(x0 + x1) / 2, x1 - 20].filter(x => x > RAIL_X)) seg(MD(1), [x, yb + 1.5, z0 + tv[0].h - 15], [x, yb + 1.5, H1 - SLAB], .9, MAT.tvFrame, 8);   // к перекрытию
     labels.push({ floor: 1, cat: 'media', text: `Телевизоры-меню ×${tv.length}`, pos: [(tv[0].x + tv.at(-1).x) / 2, yb - 30, z0 - 15], cls: 'soft' });
+  }
+
+  /* ---- безопасность (data/bezopasnost.js): всё на стенах и потолке — ходьбе не мешает, в OBSTACLES не входит;
+     кнопка «Безопасность» (CATS: safe) ---- */
+  const SF = fl => fl === 2 ? C2('safe') : C1('safe');
+  const lab = (floor, text, pos) => labels.push({ floor, cat: 'safe', text, pos, cls: 'soft' });
+  // камеры: корпус-«пуля» на кронштейне к стене или под балкой; ось объектива — aim в плане (против часовой от X) и вниз на tilt;
+  // две антенны Wi-Fi: на стене — «рожками» вверх, под балкой — вбок
+  for (const c of CAMERAS) {
+    const g = sub(SF(c.floor), INFO.camera(c)), z = zW(c.floor, c.z), a = c.aim * Math.PI / 180, t = (c.tilt || 0) * Math.PI / 180;
+    const d = [Math.cos(a) * Math.cos(t), Math.sin(a) * Math.cos(t), -Math.sin(t)], sd = [-Math.sin(a), Math.cos(a)];
+    const at = (P, k, s = 0, up = 0) => [P[0] + d[0] * k + sd[0] * s, P[1] + d[1] * k + sd[1] * s, P[2] + d[2] * k + up];
+    let A;                                                                   // шарнир кронштейна на оси корпуса
+    if (c.mount === 'beam') {
+      const top = [...BEAMS, ...STORE_BEAMS].some(b => c.x >= b.x0 && c.x <= b.x1 && c.y <= b.y1) ? zW(c.floor, BEAM_Z) : hangTop(c);
+      A = [c.x, c.y, z];
+      seg(g, [c.x, c.y, top], [c.x, c.y, top - 1.5], 4.5, MAT.cam, 16);     // площадка на нижней грани балки
+      seg(g, [c.x, c.y, top - 1.5], A, 1.2, MAT.cam, 8);                    // стойка
+    } else {
+      const w = onWall(c) || { n: [-Math.cos(a), -Math.sin(a)], x: c.x, y: c.y };
+      A = [w.x + w.n[0] * 12, w.y + w.n[1] * 12, z];
+      seg(g, [w.x, w.y, z], [w.x + w.n[0] * 1.5, w.y + w.n[1] * 1.5, z], 4.5, MAT.cam, 16);   // площадка на стене
+      seg(g, [w.x, w.y, z], A, 1.2, MAT.cam, 8);                                              // кронштейн 12 см
+    }
+    seg(g, at(A, -5), at(A, 12), 3.6, MAT.cam, 16);                          // корпус
+    seg(g, at(A, 8), at(A, 14), 4.1, MAT.cam, 16);                           // козырёк
+    seg(g, at(A, 14), at(A, 14.4), 2.7, MAT.lens, 16);                       // стекло объектива
+    for (const k of [-1, 1]) seg(g, at(A, -3, k * 2, 2.5), at(A, -3, k * 8, c.mount === 'beam' ? 3.5 : 10.5), .45, MAT.cord, 6);
+    lab(c.floor, `Камера ${c.id}`, [A[0], A[1], A[2] + (c.mount === 'beam' ? -16 : 18)]);
+  }
+  // датчики дыма: шайба Ø10 × 4,5 см; z — отметка потолка; на низе нижнего марша (slope) — по его наклону
+  for (const p of DETECTORS) {
+    const g = sub(SF(p.floor), INFO.detector(p)), top = zW(p.floor, p.z);
+    const k = p.slope && p.floor === 1 && p.x < SW ? (soffitAt(p.y + 1) - soffitAt(p.y - 1)) / 2 : 0;   // уклон марша, см на см
+    const nr = new THREE.Vector3(0, 1, k).normalize();                      // нормаль потолка вверх
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(5 * S, 4.6 * S, 4.5 * S, 20), MAT.cam);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nr); m.position.copy(v3(p.x, p.y, top)).addScaledVector(nr, -2.25 * S); g.add(m);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(.7 * S, 8, 6), MAT.led);
+    led.position.copy(v3(p.x + 2.5, p.y, top)).addScaledVector(nr, -4.5 * S); g.add(led);
+    lab(p.floor, `Датчик дыма ${p.id}`, [p.x, p.y, top - 20]);
+  }
+  // огнетушители: красный баллон Ø13 × 45 см на кронштейне у стены wall; z — верх (ручка), ППР п. 409 — не выше +1,500
+  for (const e of EXTINGUISHERS) {
+    const w = onWall(e); if (!w) continue;
+    const g = sub(SF(e.floor), INFO.extinguisher(e)), n = w.n, tg = [-n[1], n[0]], top = zW(e.floor, e.z), r = 6.5, o = 1.5 + r;
+    const P = (k, z, s = 0) => [w.x + n[0] * (o + k) + tg[0] * s, w.y + n[1] * (o + k) + tg[1] * s, z];   // k — от оси баллона наружу, s — вбок
+    seg(g, P(0, top - 45), P(0, top - 11), r, MAT.ext, 20);                  // баллон
+    seg(g, P(0, top - 11), P(0, top - 8), 3.4, MAT.ext, 12);                 // горловина
+    seg(g, P(0, top - 8), P(0, top - 3), 2.2, MAT.metal, 10);                // запорная головка
+    wallBox(g, w.x, w.y, n, 2.4, top - 2.5, top, o - 2, o + 9, MAT.cord);    // ручка
+    seg(g, P(0, top - 6, 2), P(0, top - 12, r + 1), .8, MAT.cord, 6);        // шланг сбоку баллона
+    seg(g, P(0, top - 12, r + 1), P(0, top - 34, r + 1), .8, MAT.cord, 6);
+    seg(g, P(0, top - 34, r + 1), P(0, top - 39, r + 1), 1.3, MAT.cord, 8); // насадка
+    wallBox(g, w.x, w.y, n, 2 * r + 1, top - 27, top - 24, 0, o, MAT.metal); // кронштейн-хомут
+    lab(e.floor, `Огнетушитель ${e.id}`, P(10, top + 18));
+  }
+  // аптечка: белый ящик 30 × 22 × 10 см с красным крестом; z — верх
+  for (const a of FIRST_AID) {
+    const w = onWall(a); if (!w) continue;
+    const g = sub(SF(a.floor), INFO.firstAid(a)), top = zW(a.floor, a.z);
+    wallBox(g, w.x, w.y, w.n, 30, top - 22, top, 0, 10, MAT.cam);
+    wallBox(g, w.x, w.y, w.n, 13, top - 13, top - 9, 10, 10.3, MAT.ext);
+    wallBox(g, w.x, w.y, w.n, 4, top - 17.5, top - 4.5, 10, 10.3, MAT.ext);
+    lab(a.floor, 'Аптечка', [w.x + w.n[0] * 15, w.y + w.n[1] * 15, top + 30]);
+  }
+  // планы эвакуации: рамка w × h на стене wall, лист — evacMat; z — центр
+  for (const p of EVAC_PLANS) {
+    const w = onWall(p); if (!w) continue;
+    const g = sub(SF(p.floor), INFO.evacPlan(p)), zc = zW(p.floor, p.z), n = w.n;
+    wallBox(g, w.x, w.y, n, p.w, zc - p.h / 2, zc + p.h / 2, 0, 1.2, MAT.frame);
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry((p.w - 1.6) * S, (p.h - 1.6) * S), evacMat(p));
+    pl.rotation.y = Math.atan2(n[0], -n[1]); pl.position.copy(v3(w.x + n[0] * 1.25, w.y + n[1] * 1.25, zc)); g.add(pl);
+    lab(p.floor, 'План эвакуации', [w.x + n[0] * 10, w.y + n[1] * 10, zc + p.h / 2 + 15]);
   }
 }

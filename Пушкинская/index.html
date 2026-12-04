@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612032224">
+<link rel="stylesheet" href="css/style.css?v=202612040342">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -104,7 +104,7 @@
       <section id="view-plan-1" role="tabpanel" aria-labelledby="tab-plan-1" hidden>
         <p class="cap">План 1 этажа <span>отметка ±0 · сетка 1 м</span></p>
         <div class="sheet" id="svg-plan1"></div>
-        <p class="hint">Пунктир внутри — край пола 2 этажа над головой. Справа за стеной соседнее помещение: над ним продолжается зал 2 этажа. На телефоне схему можно листать вбок и увеличивать двумя пальцами.</p>
+        <p class="hint">Пунктир внутри — край пола 2 этажа над головой. Справа у входа — два киоска самообслуживания вплотную к стене, один за другим, экраном в зал. Справа за стеной соседнее помещение: над ним продолжается зал 2 этажа. На телефоне схему можно листать вбок и увеличивать двумя пальцами.</p>
       </section>
 
       <section id="view-bar" role="tabpanel" aria-labelledby="tab-bar" hidden>
@@ -154,6 +154,8 @@
           <li>Точное место ввода воды и канализации — сейчас по фото; санузел ставится за новой стеной у склада.</li>
           <li>Место щита ЩР-1: сейчас висит над мойкой, перенос обсуждается.</li>
           <li>Вентиляция и вытяжка.</li>
+          <li>Места камер, датчиков дыма, огнетушителей и планов эвакуации — оценка, уточняются на месте. Сигнал Wi-Fi у камер проверить, особенно в складе.</li>
+          <li>Пожарная сигнализация: автономные датчики дыма её не заменяют, нужен проект АПС.</li>
         </ul>
       </section>
 
@@ -164,6 +166,8 @@
           <li>Внизу у входа лестница поворачивает дугой забежными ступенями. Дальше прямой марш вдоль левой стены, площадка и верхний марш вдоль задней стены до 2 этажа. Высоты ступеней рассчитаны.</li>
           <li>Скаты идут вдоль обеих длинных стен. Высоты потолка зала — по замеру 02.12.2026, ширина скатов — оценка.</li>
           <li>Толщина стен и перекрытия условные, только для чертежа. Размеры комнат — по замерам изнутри.</li>
+          <li>Видеонаблюдение — 5 IP-камер Hikvision: видео идёт по Wi-Fi, к каждой камере только розетка 230 В под адаптер 12 В. Датчики дыма — 6 автономных, на батарейках, без проводов.</li>
+          <li>Огнетушители — по два на каждом этаже, аптечка — в баре. Планы эвакуации — у входа на 1 этаже и у выхода на лестницу на 2 этаже.</li>
         </ul>
       </section>
     </aside>
@@ -171,8 +175,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612032224","./js/eng3d.js":"./js/eng3d.js?v=202612032224","./js/engineering.js":"./js/engineering.js?v=202612032224","./js/geometry.js":"./js/geometry.js?v=202612032224","./js/info.js":"./js/info.js?v=202612032224","./js/interior3d.js":"./js/interior3d.js?v=202612032224","./js/plans.js":"./js/plans.js?v=202612032224","./js/sheets.js":"./js/sheets.js?v=202612032224","./js/walk-zones.js":"./js/walk-zones.js?v=202612032224","./data/elektrika.js":"./data/elektrika.js?v=202612032224","./data/mebel.js":"./data/mebel.js?v=202612032224","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612032224","./data/otdelka.js":"./data/otdelka.js?v=202612032224","./data/razmery.js":"./data/razmery.js?v=202612032224","./data/santehnika.js":"./data/santehnika.js?v=202612032224"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612040342","./js/eng3d.js":"./js/eng3d.js?v=202612040342","./js/engineering.js":"./js/engineering.js?v=202612040342","./js/geometry.js":"./js/geometry.js?v=202612040342","./js/info.js":"./js/info.js?v=202612040342","./js/interior3d.js":"./js/interior3d.js?v=202612040342","./js/panel-sheet.js":"./js/panel-sheet.js?v=202612040342","./js/plans.js":"./js/plans.js?v=202612040342","./js/safety-sheets.js":"./js/safety-sheets.js?v=202612040342","./js/sheets.js":"./js/sheets.js?v=202612040342","./js/vk-schemes.js":"./js/vk-schemes.js?v=202612040342","./js/walk-zones.js":"./js/walk-zones.js?v=202612040342","./data/bezopasnost.js":"./data/bezopasnost.js?v=202612040342","./data/elektrika.js":"./data/elektrika.js?v=202612040342","./data/mebel.js":"./data/mebel.js?v=202612040342","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612040342","./data/otdelka.js":"./data/otdelka.js?v=202612040342","./data/razmery.js":"./data/razmery.js?v=202612040342","./data/santehnika.js":"./data/santehnika.js?v=202612040342"}}
 </script>
-<script type="module" src="js/app.js?v=202612032224"></script>
+<script type="module" src="js/app.js?v=202612040342"></script>
 </body>
 </html>
