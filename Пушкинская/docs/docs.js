@@ -585,10 +585,10 @@ const SHEETS = [
         'Питание — розетка Р18 (гр.12) на правом откосе тамбура; в коробе контроллер и блоки питания, вентиляционные отверстия, доступ изнутри.'], 5), 'notes small') },
 
   { set: 'АР', key: 'ar.visual', title: 'Вход: визуализация вывески и LED-дисплея', to: ['sign'], body: s =>
-      blk(0, 0, 166, `<div class="ftitle">Визуализация владельца</div><img class="photo" src="img/vhod-vyveska.webp" alt="Фасад у входа: вывеска «Coffee Exchange» над дверью и LED-дисплей во фрамуге" style="width:166mm;height:221mm">`) +
+      blk(0, 0, 166, `<div class="ftitle">Визуализация владельца</div><img class="photo" src="img/vhod-vyveska-2.webp" alt="Фасад у входа: вывеска «Coffee Exchange» над дверью и LED-дисплей во фрамуге" style="width:166mm;height:221mm">`) +
       blk(176, 0, 209, notes('К визуализации', [
-        'Фото фасада у входа с вывеской и дисплеем — как задумано владельцем (03.12.2026). Это иллюстрация, размеры — по листу {ar.entry}.',
-        `Вывеска «Coffee Exchange»: оранжевые объёмные световые буквы в 2 строки над входом, по центру остеклённого блока. На визуализации буквы крупнее: делать по согласованному размеру ${mmS(SIGN.w)} × ${mmS(SIGN.h)} мм.`,
+        'Фото фасада у входа с вывеской и дисплеем — как задумано владельцем (визуализация от 04.12.2026). Это иллюстрация, размеры — по листу {ar.entry}.',
+        `Вывеска «Coffee Exchange»: оранжевые объёмные световые буквы в 2 строки над входом, по центру остеклённого блока. На визуализации вывеска в согласованном размере ${mmS(SIGN.w)} × ${mmS(SIGN.h)} мм — делать по нему.`,
         `LED-дисплей во фрамуге над дверью: ${(L => L ? `${L.mods} (${L.cols} × ${L.rows}), ` : '')(ledText())}изнутри, в коробе; раму и стекло не сверлить.`,
         'Остеклённый блок входа: дверь слева, узкое вертикальное окно справа, фрамуга над ними.',
         'Здание — выявленный объект культурного наследия: вид вывески и её место согласовать с арендодателем и органом охраны наследия.',
@@ -801,6 +801,14 @@ root.addEventListener('click', e => {
   wr.classList.toggle('zoom'); fit();
 });
 addEventListener('resize', fit); fit();
-document.getElementById('print').addEventListener('click', () => print());
+/* печать. iPhone и iPad (там любой браузер — Safari внутри) печатают не на A3 из @page, а на бумагу из настроек
+   телефона, и ужимают лист не больше чем вдвое — метка wk-ios включает в docs.css уменьшение листа только для печати.
+   GestureEvent есть только в Safari; maxTouchPoints > 0 отделяет iPhone и iPad от Mac. На экране метка ничего не меняет. */
+if ('GestureEvent' in window && navigator.maxTouchPoints > 0) document.documentElement.classList.add('wk-ios');
+document.getElementById('print').addEventListener('click', () => {
+  // шрифты ещё грузятся — дождаться, иначе строки таблиц выйдут другой высоты
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => print(), () => print());
+  else print();
+});
 const nSh = SHEETS.length;
 document.getElementById('count').textContent = `${nSh} ${plural(nSh, 'лист', 'листа', 'листов')} A3`;
