@@ -30,10 +30,11 @@ function parseSpec(s){
 }
 const breakerOf = g => { const m = String(g.breaker || '').match(/([BCD]|С)\s?(\d+)/); return m ? { ch: m[1].replace('С', 'C'), In: +m[2] } : { ch: '', In: g.rating || 0 }; };
 
-/* ширина аппарата в модулях DIN — из build.modules (оценка по типовым сериям) */
+/* ширина аппарата в модулях DIN — из build.modules (оценка по типовым сериям); у группы может быть своя ширина
+   modules (например, компактный дифавтомат 1P+N в один модуль у гр.15 — data/elektrika.js) */
 function modsOf(it){
   if (it.d) return it.d.modules ?? MOD.relay ?? 0;
-  if (it.g) return isRcbo(it.g) ? MOD.rcbo : (MOD.qf1 ?? 1);                  // 1P-автомат без дифзащиты — 1 модуль
+  if (it.g) return it.g.modules ?? (isRcbo(it.g) ? MOD.rcbo : (MOD.qf1 ?? 1));   // 1P-автомат без дифзащиты — 1 модуль
   const key = { QF: 'qf3', FV: 'spd', PI: 'meter', KT: 'relay' }[String(it.code).replace(/\d+$/, '')];
   return MOD[key] ?? 0;
 }
@@ -71,13 +72,17 @@ export const PANEL_LAYOUT = (() => {
   return { rows, per, rowsN, total, used, free, share, reserve, cables, spare, phaseRows, clampsPE, clampsN, warn };
 })();
 
-/* ---------- перенос подписи бирки: по словам; длинное слово — с дефисом после гласной (ь, ъ, й не отрываются) ---------- */
+/* ---------- перенос подписи бирки: по словам; длинное слово — с дефисом (ь, ъ, й не отрываются) ----------
+   Лучше всего — перед одной согласной перед гласной («Венти-ляция») или между согласными («Вен-тиляция»); после гласной
+   перед группой согласных («Ве-нтиляция») — только если иначе не помещается. В каждой части — гласная. */
 const VOW = /[аеёиоуыэюя]/i, SOFT = /[ьъй]/i;
 function hyph(w, max){
-  let best = 0;
-  for (let i = 2; i <= w.length - 3; i++) {
+  let best = 0, bestQ = 0;
+  for (let i = 2; i <= w.length - 3 && i + 1 <= max; i++) {
     const a = w[i - 1], b = w[i], c = w[i + 1];
-    if ((VOW.test(a) || SOFT.test(a)) && !VOW.test(b) && !SOFT.test(b) && !SOFT.test(c) && i + 1 <= max && VOW.test(w.slice(i))) best = i;
+    if (VOW.test(b) || SOFT.test(b) || !VOW.test(w.slice(0, i)) || !VOW.test(w.slice(i))) continue;
+    const q = SOFT.test(a) || !VOW.test(a) ? 2 : VOW.test(c) ? 2 : SOFT.test(c) ? 0 : 1;
+    if (q && q >= bestQ) { best = i; bestQ = q; }
   }
   return best ? [w.slice(0, best) + '-', w.slice(best)] : [w];
 }
@@ -166,28 +171,31 @@ export function panelFront(o = {}){
       flush();
     } else s += tx(xm, yd + P(5) + lh, String(r.name || '').toLowerCase(), 'tgS', fS, { max: wm });
     for (const it of r.list) {
-      const x = x0 + it.m0 * mm, w = it.mods * mm, cx = x + w / 2, wt = w - P(.8), max = Math.max(1, Math.floor((wt - P(.8)) / (fS * CH) / .88));
+      const x = x0 + it.m0 * mm, w = it.mods * mm, cx = x + w / 2, wt = w - P(.8), narrow = it.mods < 2;
+      /* аппарат в 1 модуль (QFD15): бирке мало места — если справа резерв, бирка занимает и место над ним (не больше 1 модуля) */
+      const wT = narrow && it === r.list.at(-1) && r.free > 0 ? w + mm : w, cT = x + wT / 2, wtT = wT - P(.8);
+      const max = Math.max(1, Math.floor((wtT - P(.8)) / (fS * CH) / .88)), fN = narrow ? fS * .82 : fS;
       /* бирка над аппаратом: строка 1 — группа (или назначение ряда), дальше — что питает */
       const sp = it.inp ? parseSpec(it.inp.spec) : null;
       const head = it.d ? (it.g ? it.g.id : it.d.code) : it.g ? it.g.id : /^QF/.test(it.code) ? r.name : /^FV/.test(it.code) ? 'УЗИП' : it.code;
       const body = it.d ? wrapTag(String(it.d.name || '').split(' ').slice(0, 2).join(' ').toLowerCase(), max)
         : it.g ? wrapTag(it.g.tag || it.g.name, max) : /^QF/.test(it.code) ? wrapTag('главный автомат', max) : [];
-      s += rc(x + P(.4), yb + P(.4), w - P(.8), LS - P(.8), 'thin');
-      [head, ...body].slice(0, 4).forEach((t, k) => { s += tx(cx, yb + P(.6) + lh * (k + .55), t, k ? 'tgS' : 'tg', fS, { max: wt - P(.8) }); });
+      s += rc(x + P(.4), yb + P(.4), wT - P(.8), LS - P(.8), 'thin');
+      [head, ...body].slice(0, 4).forEach((t, k) => { s += tx(cT, yb + P(.6) + lh * (k + .55), t, k ? 'tgS' : 'tg', fS, { max: wtT - P(.8) }); });
       /* аппарат: код, номинал, рычаг, дифзащита */
       s += rc(x, yd, w, DH, 'eq');
       const y1 = yd + P(3.6), y2 = y1 + P(4), yt = y2 + P(2.8), y3 = yd + P(18.4), y4 = y3 + P(3.6);
-      s += tx(cx, y1, it.code, 'tg', fT, { max: wt });
+      s += tx(cx, y1, it.code, 'tg', narrow ? fT * .82 : fT, { max: wt });
       let l2 = '', l3 = '', l4 = '', knob = 'toggle';
       if (it.g && !it.d) { const b = breakerOf(it.g); l2 = `${b.ch}${b.In}`; if (isRcbo(it.g) && B.rcd) { l3 = `${B.rcd.idn} мА`; l4 = `тип ${B.rcd.type}`; } }
       else if (it.d) { l2 = (String(it.d.spec || '').match(/контакт\s+(\d+\s*А)/) || ['', ''])[1]; knob = 'screen'; }
       else if (sp && /^FV/.test(it.code)) { l2 = sp.cls; l3 = sp.poles; knob = 'window'; }
       else if (sp) { l2 = `${sp.poles} ${sp.ch}${sp.In || ''}`.trim(); l3 = sp.icn; }
-      if (l2) s += tx(cx, y2, l2, 'tgS', fS, { max: wt });
+      if (l2) s += tx(cx, y2, l2, 'tgS', fN, { max: wt });
       if (knob === 'toggle') s += rc(cx - P(1.2), yt, P(2.4), P(4), 'ink');
       else s += rc(x + P(1), yt, w - P(2), P(4), 'thin');
-      if (l3) s += tx(cx, y3, l3, 'tgS', fS, { max: wt });
-      if (l4) s += tx(cx, y4, l4, 'tgS', fS, { max: wt });
+      if (l3) s += tx(cx, y3, l3, 'tgS', fN, { max: wt });
+      if (l4) s += tx(cx, y4, l4, 'tgS', fN, { max: wt });
     }
     if (r.free > 0) {                                                                    // свободные места на рейке
       const x = x0 + r.used * mm, w = r.free * mm, rot = w < P(14);
@@ -267,10 +275,11 @@ export function panelDevRows(){
       sp.In ? String(sp.In) : D, sp.ch || D, D, D, sp.poles || D, String(it.mods), '1']);
   }
   const grp = new Map();
-  for (const g of GROUPS) { const b = breakerOf(g), k = `${isRcbo(g)}|${b.ch}|${b.In}`; if (!grp.has(k)) grp.set(k, { g, b, codes: [] }); grp.get(k).codes.push(g.code); }
+  // одной строкой — аппараты одного вида, номинала и ширины (компактный дифавтомат в 1 модуль — своей строкой)
+  for (const g of GROUPS) { const b = breakerOf(g), k = `${isRcbo(g)}|${b.ch}|${b.In}|${modsOf({ g })}`; if (!grp.has(k)) grp.set(k, { g, b, codes: [] }); grp.get(k).codes.push(g.code); }
   for (const { g, b, codes } of [...grp.values()].sort((p, q) => gNum(p.codes[0]) - gNum(q.codes[0]))) {
-    const r = isRcbo(g);
-    rows.push([compress(codes), r ? `Дифавтомат (АВДТ)${rcd.icn ? `, ${rcd.icn} кА` : ''}` : 'Выключатель автоматический', String(b.In || D), b.ch || D,
+    const r = isRcbo(g), compact = r && modsOf({ g }) < (MOD.rcbo ?? 2);
+    rows.push([compress(codes), r ? `Дифавтомат (АВДТ)${compact ? ' компактный, ширина 1 модуль' : ''}${rcd.icn ? `, ${rcd.icn} кА` : ''}` : 'Выключатель автоматический', String(b.In || D), b.ch || D,
       r && rcd.idn ? String(rcd.idn) : D, r && rcd.type ? rcd.type : D, r ? '1P+N' : '1P', String(modsOf({ g })), String(codes.length)]);
   }
   for (const it of items.filter(x => x.d)) rows.push([it.code, `${it.d.name}, ${it.d.spec}`, D, D, D, D, D, String(it.mods), '1']);

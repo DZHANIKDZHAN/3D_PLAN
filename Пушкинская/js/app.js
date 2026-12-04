@@ -18,6 +18,7 @@ import { furniture as FURNITURE } from '../data/mebel.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS, finishes as FINISHES } from '../data/otdelka.js';
 import { cameras as CAMERAS, detectors as DETECTORS, extinguishers as EXTINGUISHERS, firstAid as FIRST_AID, evacPlans as EVAC_PLANS } from '../data/bezopasnost.js';
+import { systems as V_SYS, grilles as V_GRILLES, fans as V_FANS, outlets as V_OUTLETS, ac as V_AC } from '../data/ventilyaciya.js';
 import { buildInterior } from './interior3d.js';
 import { INFO } from './info.js';
 
@@ -815,6 +816,24 @@ function safetyRow(floor, title){
   return parts.length ? `<li><b>${title}</b> — ${parts.join('; ')} <span class="est">места примерные</span></li>` : '';
 }
 
+/* строка «Вентиляция» в списках под схемами — из data/ventilyaciya.js (решения владельца 04.12.2026); трасса, расходы
+   и места — оценка эскиза. На 2 этаже — решётки, вентилятор и выход в отверстия фасада, на 1 этаже — ветка бара. */
+function ventRow(floor){
+  const sys = V_SYS[0]; if (!sys) return '';
+  const gr = V_GRILLES.filter(g => g.floor === floor), sum = gr.reduce((a, g) => a + g.flow, 0), fan = V_FANS.find(f => f.id === sys.fan);
+  const est = t => ` <span class="est">${t}</span>`, low = t => t ? t[0].toLowerCase() + t.slice(1) : '';
+  if (floor === 2) return `<li><b>Вентиляция ${sys.mark}</b> — ${low(sys.name)}; одна общая вытяжка (решение владельца). `
+    + `На 2 этаже решётки ${idList(gr)} (${sum} м³/ч); вентилятор ${fan ? fan.id : sys.fan} у фасада между перилами и круглым окном; `
+    + `выход — в два существующих отверстия в фасаде ${idList(V_OUTLETS.filter(o => sys.outlets.includes(o.id)))}`
+    + `${est('трасса и расходы — оценка; места и диаметр отверстий — замерить')}</li>`
+    + `<li><b>Кондиционирование</b> — ${V_AC.note.replace(/^кондиционирование\s*—\s*/i, '')}</li>`;
+  if (!gr.length) return '';
+  const where = gr.map(g => `${g.id} ${g.place.replace(/^бар,\s*под верхним маршем\s*/, '')}`).join(', ');
+  return `<li><b>Вентиляция ${sys.mark}</b> — решётки под верхним маршем: ${where} (${sum} м³/ч). Воздуховод выходит из-под марша, `
+    + `идёт над телевизорами-меню по краю перекрытия и стояком в углу второго света над входом поднимается на 2 этаж к вентилятору `
+    + `${fan ? fan.id : sys.fan}${est('трасса — оценка')}</li>`;
+}
+
 /* список под планом 2 этажа: мебель одинаковых моделей вместе, затем перепланировка и санузел */
 function renderF2List(){
   const est = t => ` <span class="est">${t}</span>`, groups = new Map();
@@ -832,6 +851,7 @@ function renderF2List(){
   for (const d of NEW_DOORS) if (d.floor === 2) rows.push(`<li><b>Новая дверь в склад</b> из зала — ${d.width}</li>`);
   rows.push(`<li><b>Диваны и кресла у задней стены</b> — в 10 см от неё: за ними трасса воды и канализации</li>`);
   rows.push(safetyRow(2, 'Безопасность'));
+  rows.push(ventRow(2));
   $('f2-list').innerHTML = rows.join('');
 }
 
@@ -859,6 +879,7 @@ function renderBarList(){
   rows.push(`<li><b>LED-экран</b> на фасаде под кассой — ${sc.cols}×${sc.rows} модуля ${sc.module.w}×${sc.module.h}, всего ${sc.w}×${sc.h}${est('положение примерное')}</li>`);
   if (g.passLeft < 60) rows.push(`<li><b>Проход за стойку</b> слева, между стойкой и лестницей, — всего ${cm(g.passLeft)}${est('решить')}</li>`);
   rows.push(safetyRow(1, 'Безопасность на 1 этаже'));
+  rows.push(ventRow(1));
   $('bar-list').innerHTML = rows.join('');
 }
 

@@ -4,7 +4,7 @@
 import { planF1, planF2, sectionA, sectionB, planBar, elevGuest, PAPER, Lc, ROOMS } from '../js/plans.js';
 import { elecPlan, singleLine, vkPlan1, vkPlan2, barWall, gbPlan, gbBack, gbSection, furnSheet, facadeSign, transomNode, legendSymbol,
   wallRight1, wall2Front, wall2Back, wall2Left, furnPlan2 } from '../js/sheets.js';
-import { SOCKETS, LIGHTS, LIGHT_IDS, LIGHT_LINES, lineOfLight, SWITCHES, GROUPS, PHASES, TOTAL, WARNINGS, PANEL, JOURNAL, MAIN_BREAKER, OUTLET_SPEC, CONSUMERS, supply, wiring, lines as ELEC_LINES } from '../js/engineering.js';
+import { BOXES, SOCKETS, LIGHTS, LIGHT_IDS, LIGHT_LINES, lineOfLight, SWITCHES, GROUPS, PHASES, TOTAL, WARNINGS, PANEL, JOURNAL, MAIN_BREAKER, OUTLET_SPEC, CONSUMERS, supply, wiring, lines as ELEC_LINES } from '../js/engineering.js';
 import { BAR_ITEMS, GUEST, TABLES1 } from '../js/bar.js';
 import { AREA1, AREA2, AREA_STORE, AREA_WC, AREA_HALL1, AREA_BAR1, AREA_STAIR1, m2, H1, W2, D, W1, LEN2, DEPTH2, back1, STORE_X, SW, FLIGHT_Y, LOW_L, Y_CUT, CLOSET_T, RAIL_H } from '../js/geometry.js';
 import { barLine, counterTop, equipment } from '../data/oborudovanie.js';
@@ -22,6 +22,10 @@ import { NOTES_PANEL } from './tekst.js';
 import { vkAxo, vkRisers, vkInlet, vkOwner, vkOwnerName, vkWhat, vkFlat, vkZ, vkHz } from '../js/vk-schemes.js';   // листы ВК (W2)
 import { VK_WARN, VK_HOW_B, VK_HOW_K, VK_NOTES_B, VK_NOTES_K, VK_NOTES_P1, VK_NOTES_P2, VK_NOTES_W2 } from './tekst.js';
 import { NOTES_SL } from './tekst.js';                // примечания к однолинейной схеме {em.sl} (W1)
+import { ovPlan, ovAxo, ovWall } from '../js/ov-sheets.js';   // листы ОВ (этап 8, 04.12.2026)
+import { systems as OV_SYS, ducts as OV_DUCTS, grilles as OV_GR, fans as OV_FANS, valves as OV_VALVES, fittings as OV_FIT,
+  outlets as OV_OUT, outsideGrilles as OV_OG } from '../data/ventilyaciya.js';
+import { NOTES_OV, OV_HOW, OV_NOTES_AXO, OV_FIND, OV_NOTES_WALL, OV_NOTES_SPEC } from './tekst.js';
 
 PAPER.units = 'mm';     // размеры на листах альбома — в миллиметрах (ГОСТ Р 21.101); сайт остаётся в сантиметрах
 
@@ -49,7 +53,7 @@ function ref(key, form = ''){
 }
 /* пункты норм, ещё не сверенные по полному тексту (раздел F задания), на листах — без номера пункта: документ называется,
    пункт — нет. Смысл данных не меняется; когда normy.md отметит документ «сверено», убрать его отсюда. */
-const NO_CLAUSE = /(СП 48[46](?:\.1311500\.2020)?|ГОСТ 34698-2020|ГОСТ 32397-2020|СП 30\.13330\.2020|ППР),?\s*(пп?\.\s*\d+(?:\.\d+)*(?:(?:,\s*|\s+и\s+)\d+(?:\.\d+)+)*(?:,\s*табл\.\s*\d+(?:,\s*поз\.\s*\d+)?)?)/g;
+const NO_CLAUSE = /(СП 48[46](?:\.1311500\.2020)?|ГОСТ 34698-2020|ГОСТ 32397-2020|СП 30\.13330\.2020|ГОСТ 21\.602-2016|ППР),?\s*(пп?\.\s*\d+(?:\.\d+)*(?:(?:,\s*|\s+и\s+)\d+(?:\.\d+)+)*(?:,\s*табл\.\s*\d+(?:,\s*поз\.\s*\d+)?)?)/g;
 /* пункты, сверенные 04.12.2026 (поправки к разделу F задания; список — в normy.md): остаются с номером, если все номера пункта
    до «табл.» есть в списке. Пункт, которого в списке нет, срезается до названия документа — и у СП 30, и у ГОСТ 32397. */
 const VERIFIED_CL = [
@@ -60,6 +64,8 @@ const VERIFIED_CL = [
   // СП 30.13330.2020 (изм. 1–5): пункты, сверенные 04.12.2026 для листов ВК (W2)
   [/^СП 30/, ['8.12', '8.13', '8.14', '8.15', '11.5', '16.2', '17.3', '18.7', '18.8', '18.9', '18.10', '18.11', '18.12', '18.26', '18.32', '20.2', '20.7', '20.9', '20.11']],
   // ГОСТ 32397-2020: пункты, сверенные 04.12.2026 для щита ЩР-1 (листы ЭМ)
+  // ГОСТ 21.602-2016: пункты, прочитанные 05.12.2026 для листов ОВ (полный текст — kontur-extern.ru, ред. от 25.11.2016)
+  [/^ГОСТ 21\.602/, ['4.3', '4.5', '6.1.3', '6.1.9', '6.2.1', '6.2.2', '6.2.8']],
   [/^ГОСТ 32397/, ['6.2.14', '6.2.17', '6.2.19', '6.2.25', '6.3.7', '6.3.10', '6.3.12', '6.3.13', '6.4.1', '6.4.6', '6.4.9', '6.6.7', '6.6.9', '6.6.10', '6.7.1', '6.7.5', '6.7.7']],
 ];
 const verifiedCl = (doc, cl) => {
@@ -138,10 +144,12 @@ const TRADES = {
   build: 'Строителям и отделочникам', furn: 'Мебельщикам', elec: 'Электрикам', plumb: 'Сантехникам',
   equip: 'Поставщику оборудования и бариста', cctv: 'Монтажнику видеонаблюдения',
   fire: 'Пожарная безопасность: извещатели, огнетушители, планы эвакуации', sign: 'Изготовителю вывески и неона',
+  vent: 'Вентиляция (монтажник)',
 };
 const SET_NAMES = {
   'АР': 'Архитектурные решения (обмеры, перепланировка)', 'ТХ': 'Технологические решения (бар)', 'АИ': 'Интерьеры и мебель',
   'ЭО': 'Электрическое освещение', 'ЭМ': 'Силовое электрооборудование', 'ВК': 'Водопровод и канализация',
+  'ОВ': 'Отопление, вентиляция и кондиционирование (в эскизе — вытяжная система ОВ В1)',
   'СВН': 'Система видеонаблюдения', 'ПС': 'Автономные пожарные извещатели (не система пожарной сигнализации)', 'ПЭ': 'Планы эвакуации',
 };
 const EXTRA_SETS = ['СВН', 'ПЭ'];      // дополнительные марки (ГОСТ Р 21.101-2026, табл. В.1, прим. 1); ПС — основная марка
@@ -195,8 +203,9 @@ function tieOf(s){
   return 'по месту';
 }
 function socketRows(floor){
-  return SOCKETS.filter(s => s.floor === floor).map(s => [s.id, `${s.n || 1}${s.spare ? ` (${s.spare} зап.)` : ''}${s.usb ? ` + ${s.usb} USB` : ''}`, hz(s.z),
-    s.kind === 'power' ? '32 А, IP44' : s.ip44 ? 'IP44' : s.mount === 'outside' ? 'IP65' : 'IP20', s.group, tieOf(s), s.for || s.users.join(', '), n2(s.kw)]);
+  // kind 'box' — коробка подключения (клеммная), не розетка: гнёзд нет (js/engineering.js, BOXES)
+  return SOCKETS.filter(s => s.floor === floor).map(s => [s.id, s.kind === 'box' ? 'коробка' : `${s.n || 1}${s.spare ? ` (${s.spare} зап.)` : ''}${s.usb ? ` + ${s.usb} USB` : ''}`, hz(s.z),
+    s.kind === 'box' ? '—' : s.kind === 'power' ? '32 А, IP44' : s.ip44 ? 'IP44' : s.mount === 'outside' ? 'IP65' : 'IP20', s.group, tieOf(s), s.for || s.users.join(', '), n2(s.kw)]);
 }
 /* световые линии: какая клавиша что включает */
 function lineRows(){
@@ -214,14 +223,15 @@ function lightRowsW1(floor){
 }
 /* знаки светильников, которые есть на этаже (для легенды) */
 const lightLegend = floor => [...new Set(LIGHTS.filter(l => l.floor === floor).map(l => l.kind))].filter(k => ['ceiling', 'edison', 'strip', 'track', 'cove'].includes(k));
-/* знаки розеток, которые есть на этаже */
+/* знаки розеток, которые есть на этаже; коробки подключения (kind 'box') — своим знаком boxP */
 function sockLegend(floor){
-  const S = SOCKETS.filter(s => s.floor === floor), k = [];
+  const all = SOCKETS.filter(s => s.floor === floor), S = all.filter(s => s.kind !== 'box'), k = [];
   if (S.some(s => (!s.mount || s.mount === 'wall') && !s.ip44 && s.kind !== 'power')) k.push('sock');
   if (S.some(s => (!s.mount || s.mount === 'wall') && s.ip44 && s.kind !== 'power')) k.push('sockW');
   if (S.some(s => s.kind === 'power')) k.push('sockP');
   if (S.some(s => s.mount && s.mount !== 'wall' && s.mount !== 'outside')) k.push('sockB');
   if (S.some(s => s.mount === 'outside')) k.push('sockOut');
+  if (all.some(s => s.kind === 'box')) k.push('boxP');
   return k;
 }
 const LEG_W1 = {
@@ -230,6 +240,8 @@ const LEG_W1 = {
   drop: 'Подъём кабелей на 2 этаж (стрелка вверх) и приход с 1 этажа',
   sockE: 'Розетка на развёртке — вид спереди',
   sockEW: 'Розетка IP44 или силовая 32 А на развёртке (тип — в ведомости {em.list})',
+  boxP: 'Коробка подключения (клеммная), не розетка — гнёзд нет; подпись «№ коробка»',
+  boxE: 'Коробка подключения (клеммная) на развёртке, не розетка — гнёзд нет',
   lvlE: 'Отметка, м, от чистого пола своего этажа',
 };
 const legW1 = keys => legend(keys.map(k => LEG_W1[k] ? [k === 'lvlE' ? 'lvl' : k, LEG_W1[k]] : k));
@@ -276,7 +288,8 @@ function specEM(){
   const cove = LIGHTS.filter(l => l.kind === 'cove').reduce((s, l) => s + (l.x1 - l.x0) / 100, 0);
   const cab = TOTAL.cableBySection;
   const ins = Math.ceil(TOTAL.cableM / 0.45 * 1.1);
-  const mods = 3 + 4 + 2 * cnt(x => /диф/.test(x.rcd)) + cnt(x => !/диф/.test(x.rcd)) + 2;   // QF1, FV1, АВДТ по 2 модуля, KT1
+  const mods = 3 + 4 + GROUPS.filter(x => /диф/.test(x.rcd)).reduce((a, x) => a + (x.modules || 2), 0) + cnt(x => !/диф/.test(x.rcd)) + 2;   // QF1, FV1, АВДТ по 2 модуля (компактный — x.modules), KT1
+  const narrow = x => /диф/.test(x.rcd) && x.modules === 1;                 // компактный дифавтомат в 1 модуль (гр.15, оценка)
   let p = 0; const P = () => String(++p);
   return [
     { sub: 'Щит ЩР-1 и аппараты' },
@@ -284,7 +297,8 @@ function specEM(){
     ...(meter ? [[P(), `${meter.name}, ${meter.spec}`, meter.code, 'шт.', '1', `${meter.note}; в щите или отдельно — по месту учёта`]] : []),
     [P(), 'Главный автоматический выключатель 3P, C25 А, 6 кА', 'QF1; ГОСТ IEC 60898-1-2020', 'шт.', '1', 'номинал — по техусловиям'],
     [P(), 'Устройство защиты от импульсных перенапряжений классов I+II+III, 3P+N', 'FV1; ГОСТ IEC 61643-11-2013', 'шт.', '1', 'СП 6.13130.2025, п. 7.25'],
-    ...[20, 16, 10].map(a => [P(), `Автоматический выключатель дифференциального тока (дифавтомат) 1P+N, C${a} А, 30 мА, тип A, 6 кА`, 'QFD; ГОСТ IEC 61009-1-2020', 'шт.', String(cnt(x => /диф/.test(x.rcd) && x.rating === a)), a === 10 ? 'в т. ч. освещение — СП 256.1325800.2016, п. 10.13' : a === 16 ? 'в т. ч. резерв гр.13' : '']).filter(r => r[4] !== '0'),
+    ...[20, 16, 10].map(a => [P(), `Автоматический выключатель дифференциального тока (дифавтомат) 1P+N, C${a} А, 30 мА, тип A, 6 кА`, 'QFD; ГОСТ IEC 61009-1-2020', 'шт.', String(cnt(x => /диф/.test(x.rcd) && x.rating === a && !narrow(x))), a === 10 ? 'в т. ч. освещение — СП 256.1325800.2016, п. 10.13' : a === 16 ? 'в т. ч. резерв гр.13' : '']).filter(r => r[4] !== '0'),
+    ...[...new Set(GROUPS.filter(narrow).map(x => x.rating))].map(a => [P(), `Дифавтомат 1P+N компактный, шириной 1 модуль, C${a} А, 30 мА, тип A`, `${GROUPS.filter(x => narrow(x) && x.rating === a).map(x => x.code).join(', ')}; ГОСТ IEC 61009-1-2020`, 'шт.', String(cnt(x => narrow(x) && x.rating === a)), `${GROUPS.filter(x => narrow(x) && x.rating === a).map(x => x.id).join(', ')}; ширина — оценка, сверить с паспортом`]),
     ...(cnt(x => !/диф/.test(x.rcd) && !x.spare) ? [[P(), 'Выключатель автоматический 1P, C10 А, 6 кА', 'QF; ГОСТ IEC 60898-1-2020', 'шт.', String(cnt(x => !/диф/.test(x.rcd) && !x.spare)), '']] : []),
     [P(), 'Реле времени астрономическое на DIN-рейку — линия гр.12', 'KT1', 'шт.', '1', 'вывеска и LED-дисплей над дверью'],
     { sub: 'Розетки и выключатели (открытая установка)' },
@@ -294,6 +308,7 @@ function specEM(){
     [P(), `Блок розеток 2P+PE 16 А в мебель, ${OUTLET_SPEC.counter} гнёзд`, 'Р9', 'шт.', '1', 'в гостевом баре под кассой'],
     [P(), 'Блок встраиваемый в столешницу: 2 розетки 2P+PE + 2 USB', 'Р24', 'шт.', '1', 'большой стол'],
     [P(), 'Коробка уличная IP65 для подключения вывески', 'Р17', 'шт.', '1', ''],
+    ...(TOTAL.boxes ? [[P(), 'Коробка подключения (клеммная) открытой установки, с клеммными зажимами', BOXES.map(b => b.id).join(', '), 'шт.', String(TOTAL.boxes), BOXES.map(b => b.for || '').filter(Boolean).join('; ')]] : []),
     ...SWITCHES.map(sw => [P(), `${sw.name} ${sw.id}: ${sw.spec}`, sw.id, 'компл.', '1', `${sw.keys} ${plural(sw.keys, 'клавиша', 'клавиши', 'клавиш')}; ${sw.note}`]),
     { sub: 'Проводка' },
     ...Object.entries(cab).map(([s, m]) => [P(), `Ретро-кабель медный в общей оплётке 3×${String(s).replace('.', ',')} мм² (L, N, PE), исполнение нг(А)-HF`, 'ГОСТ 31565-2012', 'м', String(m), 'длина — оценка по трассам +10 %; ПУЭ 7.1.39']),
@@ -399,6 +414,92 @@ function specAI(){
   ];
 }
 
+/* ---------- комплект ОВ (этап 8, 04.12.2026): спецификация, расходы по решёткам, участки воздуховода ----------
+   Всё — из data/ventilyaciya.js; позиции — те же, что на планах {ov.plan} и схеме {ov.axo}. Длины — по оси трассы +10 %.
+   Отвод — каждая внутренняя точка участка, где трасса поворачивает больше чем на 5°. Гильзы — по участкам, пересекающим стену П1. */
+const ovAbs = (fl, q) => [q[0], q[1], q[2] + (fl === 2 ? H1 : 0)];
+const ovLen = d => len3(d.points);
+/* список обозначений: подряд идущие номера (3 и больше) — диапазоном, как sheetRanges(): «ВР1, ВР4–ВР6», «В1.2–В1.5, В1.7, В1.8» */
+function ovIdsS(l){
+  const p = l.map(id => { const m = String(id).match(/^(.*?)(\d+)$/); return m ? { id, pre: m[1], n: +m[2] } : { id, pre: id, n: NaN }; }), out = [];
+  for (let i = 0; i < p.length; i++) {
+    let j = i; while (j + 1 < p.length && p[j + 1].pre === p[i].pre && p[j + 1].n === p[j].n + 1) j++;
+    out.push(j - i >= 2 ? `${p[i].id}–${p[j].id}` : p.slice(i, j + 1).map(q => q.id).join(', ')); i = j;
+  }
+  return out.join(', ');
+}
+const OV_ROLE = { branch: 'ветка', trunk: 'общий участок', riser: 'стояк', outlet: 'отвод в отверстие' };
+function ovWhere(d){
+  const wc = OV_GR.find(g => /санузел/.test(g.place || '') && g.floor === d.floor && g.x === d.points[0][0] && g.y === d.points[0][1]);
+  if (wc) return `ветка санузла: от ${wc.id} по потолку, сквозь стену ${partitions.find(p => p.floor === 2)?.id || ''}, вдоль стены склада к фасаду`;
+  if (d.role === 'riser') return 'стояк в углу второго света над входом, с 1 этажа на 2 этаж';
+  if (d.role === 'outlet') { const o = OV_OUT.find(q => q.floor === d.floor && Math.abs(q.x - d.points.at(-1)[0]) < 1); return `отвод от тройника в отверстие ${o?.id || ''}`; }
+  if (d.floor === 1) return `ветка бара: от ${ovIdsS(OV_GR.filter(g => g.floor === 1).map(g => g.id))} под маршем, над ТВ-меню, к стояку`;
+  // вентилятор — на этом участке, только если его центр лежит на отрезке участка (по x, y и по высоте), а не в общей точке тройника
+  const onSeg = (f, a, b) => [0, 1].every(k => Math.abs(f[k] - a[k]) < 1 && Math.abs(f[k] - b[k]) < 1) && Math.min(a[2], b[2]) <= f[2] && f[2] <= Math.max(a[2], b[2]);
+  const fan = OV_FANS.find(f => f.floor === d.floor && d.points.some((q, i) => i && onSeg([f.x, f.y, f.z], d.points[i - 1], q)));
+  if (fan) return `спуск у отверстий: вентилятор ${fan.id}, клапан ${OV_VALVES.find(v => Math.abs(v.x - fan.x) < 1 && Math.abs(v.y - fan.y) < 1)?.id || ''}`;
+  if (d.role === 'trunk') return 'по стене с круглым окном под потолком';
+  return 'от стояка у перил к тройнику';
+}
+const ovZ = d => { const z = d.points.map(q => q[2]), a = Math.max(...z), b = Math.min(...z), f = v => `${d.floor === 1 && v >= H1 ? hz(v - H1) + ' (2 эт.)' : hz(v)}`;
+  return a - b < .5 ? f(a) : `${f(a)} … ${f(b)}`; };
+function ovSectionRows(){
+  return OV_DUCTS.map(d => { const r = OV_ROLE[d.role] || d.role, w = ovWhere(d);
+    return [d.id, String(d.d), String(d.flow), `${w.startsWith(r.split(' ')[0]) ? '' : r + ', '}${d.floor} эт.; ${w}`, ovZ(d), n2(Math.round(ovLen(d)) / 100)]; });
+}
+function ovGrilleRows(){
+  const r = OV_GR.map(g => [g.id, `${g.floor} эт.`, g.place || '', g.size, `${hz(g.z)}${g.face === 'up' ? ', вверх' : ''}`, String(g.flow)]);
+  r.push(['Итого', '', '', '', '', String(OV_GR.reduce((a, g) => a + g.flow, 0))]);
+  return r;
+}
+function specOV(){
+  let p = 0; const P = () => String(++p);
+  const bySize = {}; for (const g of OV_GR) (bySize[g.size] ||= []).push(g);
+  const byD = {}; for (const d of OV_DUCTS) { (byD[d.d] ||= { m: 0, ids: [] }).m += ovLen(d) / 100; byD[d.d].ids.push(d.id); }
+  const bends = {};
+  for (const d of OV_DUCTS) for (let i = 1; i < d.points.length - 1; i++) {
+    const a = ovAbs(d.floor, d.points[i - 1]), b = ovAbs(d.floor, d.points[i]), c = ovAbs(d.floor, d.points[i + 1]);
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]];
+    const cos = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1);
+    if (cos < Math.cos(5 * Math.PI / 180)) bends[d.d] = (bends[d.d] || 0) + 1;
+  }
+  const fit = {}; for (const f of OV_FIT) { const k = `${f.type}|${(f.note || '').split(':')[0]}`; fit[k] = (fit[k] || 0) + 1; }
+  const FIT_NAME = { tee: 'Тройник', split: 'Тройник «штаны»', reducer: 'Переход' };
+  const p1 = partitions.find(q => q.floor === 2);
+  const thru = p1 ? OV_DUCTS.filter(d => d.floor === 2 && d.points.some((a, i) => i > 0 && (a[0] - p1.x) * (d.points[i - 1][0] - p1.x) < 0)) : [];
+  return [
+    { sub: 'Оборудование' },
+    ...OV_FANS.map(f => [P(), `${f.name}; ≈${f.flow} м³/ч, ≈${n2(f.power)} кВт, ~${f.voltage} В — оценка`, f.id, 'шт.', '1', `питание — коробка ${f.socket}, ${f.group} щита ${PANEL.id}; ${(f.note || '').split(';')[0]}`]),
+    ...OV_VALVES.map(v => [P(), v.name, v.id, 'шт.', '1', (v.note || '').split(':')[0]]),
+    ...OV_FANS.map(f => [P(), `Вставка гибкая виброизолирующая Ø${f.d}`, `к ${f.id}`, 'шт.', '2', 'по паспорту вентилятора']),
+    { sub: 'Решётки' },
+    ...Object.entries(bySize).map(([sz, l]) => [P(), `Решётка вытяжная ${sz} мм с регулятором расхода, для круглого воздуховода`, ovIdsS(l.map(g => g.id)), 'шт.', String(l.length), `расход, м³/ч: ${l.map(g => `${g.id} — ${g.flow}`).join(', ')}; оценка`]),
+    [P(), 'Решётка наружная с жалюзи на отверстие в фасаде, по Ø отверстия', OV_OG.map(g => g.id).join(', '), 'шт.', String(OV_OG.length), 'на отверстиях Отв1, Отв2; вид и цвет — согласовать'],
+    { sub: 'Воздуховоды и фасонные части' },
+    ...Object.entries(byD).map(([d, v]) => [P(), `Воздуховод круглый из оцинкованной стали Ø${d}`, ovIdsS(v.ids), 'м', n2(Math.ceil(v.m * 1.1 * 2) / 2), 'длина — оценка +10 %; окраска — в цвет потолка (вопрос владельцу)']),
+    ...Object.entries(bends).map(([d, c]) => [P(), `Отвод круглый Ø${d}, угол — по месту`, '—', 'шт.', String(c), 'оценка по трассе']),
+    ...Object.entries(fit).map(([k, c]) => { const [t, nm] = k.split('|'); return [P(), t === 'reducer' ? nm.charAt(0).toUpperCase() + nm.slice(1) : `${FIT_NAME[t] || t}: ${nm}`, '—', 'шт.', String(c), t === 'reducer' && /отверст/.test(nm) ? 'Ø отверстия — замерить' : '']; }),
+    ...(thru.length ? [[P(), `Гильза для прохода воздуховода ${thru.map(d => `Ø${d.d}`).join(', ')} через стену ${p1.id}, с заделкой негорючим материалом`, '—', 'шт.', String(thru.length), p1.room || '']] : []),
+    [P(), 'Крепления: хомуты с резиновой вставкой, шпильки, кронштейны вентилятора к стене', '—', 'компл.', '1', 'по месту'],
+    [P(), 'Герметизация стыков воздуховодов; заделка зазора в отверстиях фасада', '—', 'компл.', '1', 'по месту'],
+  ];
+}
+/* знаки листов ОВ (js/ov-sheets.js, legendSymbol в js/sheets.js) */
+const OV_LEG = {
+  ovDuct: 'Воздуховод круглый в масштабе; подпись — участок, Ø, мм, отметка оси, расход, м³/ч',
+  ovDuctS: 'Воздуховод на схеме — одна толстая основная линия',
+  ovRiser: 'Вертикальный участок воздуховода (стояк, подъём, спуск)',
+  ovGrille: 'Решётка вытяжная ВР; размер, мм, отметка, расход, м³/ч',
+  ovGrilleS: 'Решётка вытяжная; стрелка — вход воздуха',
+  ovFan: 'Вентилятор канальный ВВ1',
+  ovValve: 'Клапан обратный КО',
+  ovOut: 'Выход в существующее отверстие в фасаде и наружная решётка НР; стрелка — выброс',
+  ovHole: 'Существующее отверстие: место и Ø — оценка, найти и замерить',
+  ovFlow: 'Направление движения воздуха',
+  ovZone: 'Автономный извещатель ИП (лист {ps.plan}) и зона 1 м без решёток (СП 484.1311500.2020, п. 6.6.32)',
+};
+
 /* ---------- листы ---------- */
 const W = 385, Hh = 277, TB = 222;          // рабочее поле и верх зоны основной надписи
 /* Запись листа: set — марка комплекта (null — титул), key — ключ для ссылок {key}, title — наименование (как в штампе),
@@ -448,7 +549,7 @@ const SHEETS = [
       <p class="tp-obj">${esc(PROJECT.object)}</p>
       <p class="tp-addr">${esc(PROJECT.address)}</p>
       <h1>Эскизный проект</h1>
-      <p class="tp-sub">Перепланировка, оборудование и мебель, электроснабжение и освещение, водоснабжение и канализация, видеонаблюдение, автономные пожарные извещатели, планы эвакуации</p>
+      <p class="tp-sub">Перепланировка, оборудование и мебель, электроснабжение и освещение, водоснабжение и канализация, вытяжная вентиляция, видеонаблюдение, автономные пожарные извещатели, планы эвакуации</p>
       <p class="tp-code">${OBJ.code}</p>
       <p class="tp-lease">к ${esc(PROJECT.leaseDat)}</p>
       <div class="tp-sign">
@@ -459,14 +560,15 @@ const SHEETS = [
       <p class="tp-year">2026</p>
     </div>` },
   { set: OBJ.code, key: 'c.data', title: 'Общие данные', to: 'all', body: s =>
-      blk(0, 0, 200, `<h3>Ведомость листов</h3>${table(['Обозначение', 'Лист', 'Наименование', 'Масштаб'], SHEET_LIST(), [34, 10, 126, 30], 'tight f25')}<p class="lstnote">Все листы — формат А3.</p>`) +
+      blk(0, 0, 200, `<h3>Ведомость листов</h3>${table(['Обозначение', 'Лист', 'Наименование', 'Масштаб'], SHEET_LIST(), [34, 10, 126, 30], 'tight f25')
+        .replace('<table ', '<table style="line-height:1.12" ')}<p class="lstnote">Все листы — формат А3.</p>`) +
       blk(206, 0, 179, `<h3>Ведомость основных комплектов</h3>${table(['Обозначение', 'Наименование', 'Примечание'], SET_ROWS(), [34, 85, 60], 'tight f25')}` +
         `<h3 style="margin-top:5mm">Выдача комплектов</h3>${table(['Кому', 'Листы'], ISSUE_ROWS(), [62, 117], 'tight f25')}`) },
   { set: OBJ.code, key: 'c.notes', title: 'Общие указания. Ведомость ссылочных документов', to: 'all', body: s =>
       blk(0, 0, 195, `<h3>Ведомость ссылочных документов</h3>${table(['Обозначение', 'Наименование'], NORMS.map(n => [n[0], n[1]]), [52, 143], 'f22')}`) +
       blk(206, 0, 179, notes('Общие указания', [
-        'Альбом — эскизный проект для обсуждения с собственником помещения и подрядчиками. Для производства работ нужен проект проектной организации (электроснабжение, водопровод и канализация, при необходимости — перепланировка).',
-        `Размеры на чертежах — в миллиметрах. Отметки и высоты установки — в метрах от чистого пола своего этажа (+1,100); на разрезах и схемах ВК — от ±0,000 = чистый пол 1 этажа, пол 2 этажа — ${hz(H1)}. Размер со знаком ≈ (на экране — оранжевый) — оценка, уточняется по месту.`,
+        'Альбом — эскизный проект для обсуждения с собственником помещения и подрядчиками. Для производства работ нужен проект проектной организации (электроснабжение, водопровод и канализация, вентиляция, при необходимости — перепланировка).',
+        `Размеры на чертежах — в миллиметрах. Отметки и высоты установки — в метрах от чистого пола своего этажа (+1,100); на разрезах, схемах ВК и схеме ОВ — от ±0,000 = чистый пол 1 этажа, пол 2 этажа — ${hz(H1)}. Размер со знаком ≈ (на экране — оранжевый) — оценка, уточняется по месту.`,
         'Оси: X — вдоль фасада слева направо (от входа лицом внутрь), Y — вглубь от фасада.',
         'Оборудование, мощности и подключения — по данным владельца и карточкам производителей. Перед монтажом сверить с паспортами.',
         'На листах каждого раздела показано только то, что нужно этому разделу. Стены, лестница и оборудование других разделов — тонкой серой подложкой без подписей. Условные обозначения — на каждом листе, только для показанного на нём.',
@@ -475,7 +577,8 @@ const SHEETS = [
         'Шрифты листов — экранные (IBM Plex), для эскиза.',
         'Подписи и графы «Пров.», «Н. контр.» основной надписи заполняются от руки.',
       ]) + notes('Исходные данные', [
-        `Обмеры владельца от 27.11.2026 и 02.12.2026, разметка и решения владельца 02–03.12.2026.`,
+        `Обмеры владельца от 27.11.2026 и 02.12.2026, разметка и решения владельца 02–03.12.2026; решения владельца 04.12.2026 (видеонаблюдение, вентиляция ${OV_SYS[0]?.mark || 'ОВ В1'}).`,
+        `Места отверстий в фасаде ${OV_OUT.map(o => o.id).join(', ')} — по фото фасада (оценка), замерить.`,
         `Площадь: 1 этаж ${m2(AREA1)} м², 2 этаж ${m2(AREA2)} м² (склад ${m2(AREA_STORE)} м²). Высота 1 этажа до пола 2 этажа ${H1} см, стены 2 этажа ${W2} см.`,
         `Электроснабжение: ${supply.phases} фазы × ${supply.kwPerPhase} кВт = ${TOTAL.limit} кВт, ~${supply.voltage}/400 В.`,
         `Ввод воды и канализации — на 2 этаже у торцевой стены (положение по фото).`,
@@ -532,6 +635,7 @@ const SHEETS = [
         `Видеонаблюдение: ${nCam} ${plural(nCam, 'камера', 'камеры', 'камер')} Wi-Fi (${idr(SAFE_CAMS)}) на стенах и под балками; у каждой — розетка 230 В${camGrp ? ` новой группы ${camGrp}` : ''} щита ${PANEL.id} (лист {svn.plan}).`,
         `Автономные дымовые пожарные извещатели ${idr(SAFE_DETS)} — на потолке и на нижней плоскости марша (лист {ps.plan}); система пожарной сигнализации — по отдельному проекту.`,
         `Планы эвакуации ${idr(SAFE_PE)}, огнетушители ${idr(SAFE_EXT)} и аптечка${SAFE_AID.length > 1 ? ` ${idr(SAFE_AID)}` : ''} — крепление к стенам (листы {pe.1}, {pe.2}, {pe.list}).`,
+        `Вытяжная вентиляция ${OV_SYS[0]?.mark || 'ОВ В1'}: воздуховоды открыто под потолком 2 этажа и под верхним маршем, стояк в углу второго света; выход — в существующие отверстия фасада ${OV_SYS[0]?.outlets.join(', ') || ''}, на них наружные решётки ${OV_OG.map(g => g.id).join(', ')} (листы {ov.plan}, {ov.wall}).`,
         'Вывеска «Coffee Exchange» на фасаде над входом; ввод питания сквозь стену над фрамугой (лист {ar.entry}).',
         'LED-дисплей во фрамуге над дверью изнутри — без сверления и без крепления к раме и стеклу.',
         'Крепление к стенам телевизоров, неоновой надписи «Coffee Exchange» над лестницей, светильников и стеллажей; рама телевизоров-меню — к перекрытию и боковине верхнего марша.',
@@ -647,7 +751,8 @@ const SHEETS = [
   { set: 'ЭМ', key: 'em.p2', title: 'План розеток и силовых сетей 2 этажа', scale: '1:40', to: ['elec', 'cctv'], body: s => fig(elecPlan(2, 'em', { scale: s.N }), { x: 0, y: 0, w: 385, h: 176, title: 'Розетки и сети 2 этажа', scale: s.N }) +
       blk(0, 180, 195, legW1([...sockLegend(2), 'cableG', 'drop', 'room', 'ctx']), 'notes small') +
       blk(206, 180, 179, notes('Подписи и примечания', [SOCK_TAGS[1], 'Размеры — в миллиметрах, от углов стен; розетки в мебели — от ближней стены. Развёртки стен — лист {em.walls2}.',
-        'Ведомость розеток — лист {em.list}; кабели с 1 этажа поднимаются в левом заднем углу по площадке лестницы.']), 'notes small') },
+        'Ведомость розеток — лист {em.list}; кабели с 1 этажа поднимаются в левом заднем углу по площадке лестницы.',
+        ...BOXES.filter(b => b.floor === 2).map(b => `${b.id} — коробка подключения (клеммная, не розетка): ${b.for || ''}, ${b.group}; трасса воздуховода — лист {ov.plan}.`)]), 'notes small') },
   { set: 'ЭМ', key: 'em.list', title: 'Ведомость розеток и выводов', to: ['elec'], body: s =>
       blk(0, 0, 195, `<h3>Розетки 1 этажа</h3>${table(['№', 'Гнёзд', 'Отметка, м', 'IP', 'Гр.', 'Привязка, мм', 'Потребители', 'Р, кВт'], socketRows(1), [10, 16, 17, 14, 12, 50, 62, 14], 'f25')}`) +
       blk(206, 0, 179, `<h3>Розетки 2 этажа</h3>${table(['№', 'Гнёзд', 'Отметка, м', 'IP', 'Гр.', 'Привязка, мм', 'Потребители', 'Р, кВт'], socketRows(2), [10, 15, 16, 13, 12, 45, 55, 13], 'f25')}` +
@@ -664,20 +769,21 @@ const SHEETS = [
           'Кабели групп — по стене, спуски к розеткам вертикально.', 'Оборудование — серым контуром с номером позиции; план — лист {em.p1}.']), 'notes small') },
   { set: 'ЭМ', key: 'em.walls2', title: 'Развёртки стен 2 этажа: розетки', scale: '1:40', to: ['elec'], body: s => fig(wall2Front('em', { scale: s.N }), { x: 0, y: 0, w: 385, h: 92, title: 'Стена фасада, вид из зала', scale: s.N }) +
       fig(wall2Back('em', { scale: s.N }), { x: 0, y: 94, w: 385, h: 124, title: 'Задняя стена, вид из зала', scale: s.N }) +
-      blk(0, 222, 95, legW1(['sockE', ['cableG', 'Кабели групп на изоляторах, номера групп — у линии'], 'lvlE', 'ctx']), 'notes small') +
-      blk(100, 222, 95, notes('Примечания', ['Высоты — от пола 2 этажа. Размеры — в миллиметрах, цепочкой вдоль стены.', `Кабель за телевизором — кронштейн с вылетом не менее 60 мм.`, 'Мебель и оборудование у стен — серым контуром (лист {ai.plan2}); трубы — лист {vk.p2}.']), 'notes small') },
-  { set: 'ЭМ', key: 'em.sl', title: `Щит ${PANEL.id}. Однолинейная схема`, scale: 'без масштаба', to: ['elec'], body: s => fig(singleLine(), { x: 0, y: 0, w: 385, h: 216, units: 'fit' }) +
-      blk(0, 220, 195, notes('Примечания', NOTES_SL), 'notes small') },
+      blk(0, 222, 95, legW1(['sockE', ...(BOXES.some(b => b.floor === 2) ? ['boxE'] : []), ['cableG', 'Кабели групп на изоляторах, номера групп — у линии'], 'lvlE', 'ctx']), 'notes small') +
+      blk(100, 222, 95, notes('Примечания', ['Высоты — от пола 2 этажа. Размеры — в миллиметрах, цепочкой вдоль стены.', `Кабель за телевизором — кронштейн с вылетом не менее 60 мм.`, 'Мебель и оборудование у стен — серым контуром (лист {ai.plan2}); трубы — лист {vk.p2}.',
+        ...BOXES.filter(b => b.floor === 2).map(b => `${b.id} — коробка подключения (клеммная, не розетка): ${b.for || ''}, ${b.group}; трасса воздуховода — лист {ov.plan}.`)]), 'notes small') },
+  { set: 'ЭМ', key: 'em.sl', title: `Щит ${PANEL.id}. Однолинейная схема`, scale: 'без масштаба', to: ['elec'], body: s => fig(singleLine(), { x: 0, y: 0, w: 385, h: 211, units: 'fit' }) +
+      blk(0, 213, 195, notes('Примечания', NOTES_SL), 'notes small') },
   /* em.panel (W4): вид спереди М 1:2,5 слева; справа — схема сборки, цвета жил, аппараты, порядок сборки; под видом — «Внимание».
      Всё из js/panel-sheet.js и NOTES_PANEL (docs/tekst.js); высоты блоков подобраны под 2 строки цветов и 1-строчные строки таблиц. */
   { set: 'ЭМ', key: 'em.panel', title: `Щит ${PANEL.id}. Общий вид и схема сборки`, scale: '1:2,5', to: ['elec'], body: s =>
       fig(panelFront({ scale: s.N }), { x: 0, y: 0, w: 136, h: 247, title: 'Вид спереди без дверцы', scale: s.N, units: 'mm' }) +
       blk(0, 248, 200, notes('Внимание: решить до сборки', NOTES_PANEL.warn), 'notes small two') +
       blk(142, 0, 243, `<h4>${esc(R(`Схема сборки: что куда подключить. Однолинейная схема — лист {em.sl}`))}</h4>` +
-        table(['Цепь', 'Откуда', 'Фаза L', 'N', 'PE', 'Жилы × мм²', 'Маркировка'], panelWireRows(), [38, 28, 41, 39, 35, 30, 32], 'f25 tight') +
+        table(['Цепь', 'Откуда', 'Фаза L', 'N', 'PE', 'Жилы × мм²', 'Маркировка'], panelWireRows(), [38, 28, 41, 39, 35, 30, 32], 'f25 tight').replace('<table ', '<table style="line-height:1.1" ') +
         `<p class="tnote">${esc(R(`Цвета жил: ${panelColorRows().map(([k, v]) => `${k} — ${v}`).join(', ')} (ГОСТ Р 50462-2009, пп. 5.2.2, 5.2.3, 5.3.2, 5.3.3; ПУЭ 1.1.29); какой фазе какой цвет — решение эскиза.`))}</p>` +
         `<h4 style="margin-top:2.5mm">${esc(`Аппараты щита ${PANEL.id}`)}</h4>` +
-        table(['Поз.', 'Наименование, тип', 'Iн, А', 'Хар-ка', 'IΔn, мА', 'Тип УДТ', 'Полюса', 'Мод.', 'Кол.'], panelDevRows(), [52, 96, 11, 13, 15, 15, 15, 13, 13], 'f25 tight') +
+        table(['Поз.', 'Наименование, тип', 'Iн, А', 'Хар-ка', 'IΔn, мА', 'Тип УДТ', 'Полюса', 'Мод.', 'Кол.'], panelDevRows(), [52, 96, 11, 13, 15, 15, 15, 13, 13], 'f25 tight').replace('<table ', '<table style="line-height:1.1" ') +
         `<div class="notes small two" style="margin-top:2.5mm">${notes('Порядок сборки и проверка', NOTES_PANEL.build)}</div>`) },
   { set: 'ЭМ', key: 'em.load', title: 'Таблица электрических нагрузок', to: ['elec'], body: s => blk(0, 0, 268, `<h3>Потребители</h3>${table(['Поз.', 'Потребитель', 'Р, кВт', 'Сеть', 'Гр.', 'Розетка', 'Примечание'], loadRows(), [12, 86, 14, 22, 13, 15, 106], 'f25')}`) +
       blk(274, 0, 111, `<h3>Распределение по фазам</h3>${table(['Фаза', 'Группы', 'Руст', 'Рр', 'Iр, А', 'Iуст, А'], [...PHASES.map(p => [p.phase, p.groups.join(', '), n2(p.kw), n2(p.demand), n2(p.amps), n2(p.ampsMax)]), ['Итого', '', n2(TOTAL.kw), n2(TOTAL.demand), '', '']], [10, 41, 14, 14, 15, 17], 'f25')}` +
@@ -717,6 +823,35 @@ const SHEETS = [
       blk(204, 116, 181, legend(['pB', 'pK', 'pKn', 'outletB', 'outletK', 'lvl', 'slope', 'vkExist', 'wallNew', ['ctx', 'Мебель у стены, площадка и ступени — тонкий серый контур']], VK_LEG)) },
   { set: 'ВК', key: 'vk.spec', title: 'Спецификация водопровода и канализации', to: ['plumb'], body: s => blk(0, 0, 385, table(['Поз.', 'Наименование и техническая характеристика', 'Обозначение', 'Ед. изм.', 'Кол.', 'Примечание'], specVK(), [12, 160, 30, 16, 16, 151]) +
       `<h4 style="margin-top:4mm">Точки подключения приборов</h4><div style="width:196mm">${table(['Этаж', 'Прибор', 'Система, Ø', 'Привязка, мм', 'Отметка'], vkConnRows(), [12, 64, 24, 70, 26], 'f22')}<p class="tnote">Отметки — от ±0,000 = чистый пол 1 этажа: у В1 — верх отвода к прибору (ось трубы), у К1 — лоток начала слива, у К1Н — ось. Привязки — от внутренних граней стен: на 1 этаже — от левой, на 2 этаже — от дальней торцевой; и от задней стены. Со знаком ≈ — по фото, уточнить на месте.</p></div>`) },
+
+  /* ОВ-1…ОВ-4 (этап 8, 04.12.2026): одна общая вытяжная система ОВ В1 (решение владельца). Чертежи — js/ov-sheets.js,
+     тексты — docs/tekst.js (NOTES_OV, OV_HOW, OV_NOTES_AXO, OV_FIND, OV_NOTES_WALL, OV_NOTES_SPEC). Однолинейная схема
+     вентиляции — {ov.axo} (ГОСТ 21.602-2016, пп. 6.2.1, 6.2.2); однолинейная схема щита с гр.15 — {em.sl}. */
+  { set: 'ОВ', key: 'ov.plan', title: 'План вентиляции 1 и 2 этажа. Система ОВ В1', scale: '1:50', to: ['vent', 'build', 'elec'], body: s =>
+      fig(ovPlan(2, { scale: s.N }), { x: 0, y: 0, w: 274, h: 150, title: 'Вентиляция 2 этажа: ОВ В1', scale: s.N }) +
+      fig(ovPlan(1, { scale: s.N }), { x: 280, y: 0, w: 105, h: 150, title: 'Вентиляция 1 этажа: ОВ В1', scale: s.N }) +
+      // под указаниями — знаки серой подосновы в две колонки (справа над штампом место только до 218 мм)
+      blk(0, 152, 196, notes('Указания', NOTES_OV) + `<div style="display:flex;gap:4mm;margin-top:2mm"><div style="width:96mm">${
+        legend(['beam', ['above', 'Край перекрытия 2 этажа (над планом 1 этажа)']]).replace(/<h3>[^<]*<\/h3>/, '<h4>Подоснова — тонким серым</h4>')}</div><div style="width:96mm">${
+        legend(['room', 'ctx']).replace(/<h3>[^<]*<\/h3>/, '<h4>&nbsp;</h4>')}</div></div>`, 'notes small') +
+      // условные обозначения — в две колонки: справа над штампом место только до 218 мм
+      blk(202, 152, 90, legend(['ovDuct', 'ovRiser', 'ovGrille', 'ovFan', 'ovValve'], OV_LEG), 'notes small') +
+      blk(295, 152, 90, legend(['ovOut', 'ovFlow', 'ovZone', 'est'], OV_LEG).replace(/<h3>[^<]*<\/h3>/, '<h3>&nbsp;</h3>'), 'notes small') },
+  { set: 'ОВ', key: 'ov.axo', title: 'Схема системы ОВ В1 (однолинейная)', scale: '1:50', to: ['vent'], body: s =>
+      fig(ovAxo({ scale: s.N }), { x: 0, y: 0, w: 262, h: 142, title: 'Схема системы ОВ В1', scale: s.N }) +
+      blk(268, 0, 117, legend(['ovDuctS', 'ovGrilleS', 'ovFan', 'ovValve', 'ovOut', 'ovFlow', 'lvl', ['ctx', 'Стена фасада у отверстий — тонкий серый контур'], 'est'], OV_LEG) + notes('Примечания', OV_NOTES_AXO), 'notes small') +
+      blk(0, 146, 196, notes('Как это работает', OV_HOW), 'notes') },
+  { set: 'ОВ', key: 'ov.wall', title: 'Стена фасада 2 этажа у отверстий: как найти отверстия, ОВ В1', scale: '1:25', to: ['vent', 'build'], body: s =>
+      fig(ovWall({ scale: s.N }), { x: 0, y: 0, w: 262, h: 170, title: 'Стена фасада 2 этажа у отверстий, вид из зала', scale: s.N }) +
+      blk(268, 0, 117, notes('Как найти отверстия изнутри', OV_FIND), 'notes small') +
+      blk(0, 174, 96, legend(['ovDuct', 'ovFlow', 'ovGrilleS', 'ovFan', 'ovValve', 'ovHole', ['lvl', 'Отметка, м, от чистого пола 2 этажа'], 'beam',
+        ['ctx', 'Окно, перила, мебель у стены и коробка Р35 — тонкий серый контур для ориентации'], 'est'], OV_LEG), 'notes small') +
+      blk(100, 174, 96, notes('Примечания', OV_NOTES_WALL), 'notes small') },
+  { set: 'ОВ', key: 'ov.spec', title: 'Спецификация вентиляции. Расходы воздуха', to: ['vent'], body: s =>
+      blk(0, 0, 385, table(['Поз.', 'Наименование и техническая характеристика', 'Тип, марка, обозначение', 'Ед. изм.', 'Кол.', 'Примечание'], specOV(), [12, 150, 40, 16, 16, 151], 'f25') +
+        `<div style="display:flex;gap:6mm;margin-top:4mm"><div style="width:196mm"><h4>Решётки: расход воздуха (оценка)</h4>${table(['Поз.', 'Этаж', 'Место', 'Размер, мм', 'Отметка, м', 'м³/ч'], ovGrilleRows(), [14, 12, 96, 22, 32, 20], 'f25 tight')}` +
+        `<div class="notes small" style="margin-top:2mm">${notes('Примечания', OV_NOTES_SPEC)}</div></div>` +
+        `<div style="width:183mm"><h4>Участки воздуховода</h4>${table(['Участок', 'Ø, мм', 'м³/ч', 'Что это', 'Отметки оси, м', 'Длина, м'], ovSectionRows(), [15, 12, 12, 88, 40, 16], 'f25 tight')}</div></div>`) },
 
   { set: 'СВН', key: 'svn.plan', title: 'План видеонаблюдения 1 и 2 этажа. Розетки питания камер', scale: '1:50', to: ['cctv', 'elec'], body: svnSheet },
   { set: 'ПС', key: 'ps.plan', title: 'План автономных дымовых пожарных извещателей 1 и 2 этажа', scale: '1:50', to: ['fire'], body: psSheet },

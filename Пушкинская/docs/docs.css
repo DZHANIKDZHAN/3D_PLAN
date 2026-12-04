@@ -231,3 +231,23 @@
 .a3 .plan polyline.run{stroke-linecap:square;fill:none}
 .a3 .plan.sl .slPan{fill:none;stroke:#000;stroke-width:.35mm;stroke-dasharray:6mm 1.5mm 1mm 1.5mm}
 .a3 .plan.sl .slDash{fill:none;stroke:#000;stroke-width:.25mm;stroke-dasharray:2mm 1mm}
+/* ОВ (этап 8, 04.12.2026; чертежи — js/ov-sheets.js, знаки легенды — legendSymbol в js/sheets.js):
+   - воздуховод на плане и развёртке — в масштабе двумя линиями: чёрная подложка .ovDk (шире на 0,5 мм) и белая середина
+     .ovDw — стыки и тройники сливаются в один контур; на схеме — одна толстая основная линия .ovS 0,7 мм;
+   - решётка .ovGr, вентилятор .ovFan с лопастями .ovFanB, клапан .ovVal с заслонкой .ovFlap, стояк .ovRis — 0,35–0,5 мм;
+   - стрелка движения воздуха .ovArr — залитая; наружная решётка на плане .ovOg — черта 0,7 мм;
+   - существующее отверстие (место по фото — оценка) .ovHole, .ovHoleS — штрих, оранжевый как «≈»; осевые .ovCl;
+   - зона 1 м вокруг автономного извещателя .ovZone — тонкий серый штрих (подоснова). */
+.a3 .plan .ovDk{fill:#000;stroke:none}
+.a3 .plan .ovDw{fill:#fff;stroke:none}
+.a3 .plan .ovS{fill:none;stroke:#000;stroke-width:.7mm;stroke-linejoin:round;stroke-linecap:round}
+.a3 .plan :is(.ovGr,.ovVal){fill:#fff;stroke:#000;stroke-width:.35mm}
+.a3 .plan :is(.ovGrL,.ovFlap){fill:none;stroke:#000;stroke-width:.25mm}
+.a3 .plan .ovFan{fill:#fff;stroke:#000;stroke-width:.5mm}
+.a3 .plan :is(.ovFanB,.ovArr){fill:#000;stroke:none}
+.a3 .plan .ovRis{fill:#fff;stroke:#000;stroke-width:.5mm}
+.a3 .plan .ovOg{stroke:#000;stroke-width:.7mm}
+.a3 .plan .ovHole{fill:#fff;stroke:#a85a00;stroke-width:.35mm;stroke-dasharray:1.2mm .7mm}
+.a3 .plan .ovHoleS{stroke:#a85a00;stroke-width:.7mm;stroke-dasharray:1.2mm .7mm}
+.a3 .plan .ovCl{stroke:#000;stroke-width:.18mm;stroke-dasharray:3mm .8mm .6mm .8mm}
+.a3 .plan .ovZone{fill:none;stroke:#8c8c8c;stroke-width:.2mm;stroke-dasharray:1.5mm 1mm}

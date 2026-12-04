@@ -17,6 +17,7 @@ import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
 import { models as MODELS, furniture as FURNITURE } from '../data/mebel.js';
 import { partitions as PARTITIONS, newDoors as NEW_DOORS, curtains as CURTAINS } from '../data/otdelka.js';
 import { vkFlat, vkWhat, vkOwner, vkOwnerName, vkModel, vkZ, vkRisers, vkInlet, vkTags, pipeCodeS, slopeMarkS, vkSlope } from './vk-schemes.js';   // листы ВК
+import { ovBandS, ovRiserS, ovGrilleS, ovFanS, ovValveS, ovArrowS, ovHoleS, ovSleeveS, ovZoneS } from './ov-sheets.js';   // знаки ОВ для легенды
 
 const hz = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
 const n2 = v => String(Math.round(v * 100) / 100).replace('.', ',');
@@ -25,6 +26,7 @@ const n2 = v => String(Math.round(v * 100) / 100).replace('.', ',');
 /* Розетка штепсельная с защитным контактом (ГОСТ 21.210): полукруг диаметром к стене, от дуги — отвод
    с поперечной чертой (защитный контакт). Влагозащищённая — залитый полукруг. Блок в мебели — круг. */
 export function sockSym(x, y, nrm, r, s){
+  if (s.kind === 'box') return boxSym(x, y, r * .75);
   const cls = s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk';
   if (!nrm) {
     return `<circle class="${cls}" cx="${r1(x)}" cy="${r1(-y)}" r="${r1(r * .75)}"/>` +
@@ -40,6 +42,14 @@ export function sockSym(x, y, nrm, r, s){
   if (s.kind === 'power') o += lineS(x + nx * r * .3 + tx * r * .5, y + ny * r * .3 + ty * r * .5, x + nx * r * .3 - tx * r * .5, y + ny * r * .3 - ty * r * .5, 'skL');
   return o;
 }
+/* Коробка подключения (клеммная), не розетка (kind 'box' в data/elektrika.js, например Р35 вентилятора ВВ1): квадрат с крестом —
+   условный знак эскиза, расшифрован в легенде листа (boxP на плане, boxE на развёртке). h — половина стороны */
+export function boxSym(x, y, h){
+  return rectS(x - h, y - h, x + h, y + h, 'sk') + lineS(x - h, y - h, x + h, y + h, 'skL') + lineS(x - h, y + h, x + h, y - h, 'skL');
+}
+/* номер точки питания на чертеже: «Р4·2» — розетка и число гнёзд (tail — «+USB» и т. п.); коробка подключения — «Р35 коробка»:
+   гнёзд у неё нет (js/engineering.js, BOXES) */
+const sockId = (s, tail = '') => s.kind === 'box' ? `${s.id} коробка` : `${s.id}·${s.n || 1}${tail}`;
 /* Выключатель (ГОСТ 21.210): кружок с отводом, на отводе черточки по числу клавиш */
 export function switchSym(x, y, r, keys = 1){
   const ang = Math.PI / 4, ex = x + Math.cos(ang) * r * 2.2, ey = y + Math.sin(ang) * r * 2.2;
@@ -276,7 +286,7 @@ function zMarks(runs, Tp, obst){
 function sockTag(s, Tp){
   const l2 = [s.group, hz(s.z), s.kind === 'power' ? '32 А' : s.ip44 ? 'IP44' : s.mount === 'outside' ? 'IP65' : ''].filter(Boolean).join(' · ');
   const l3 = MOUNT_TXT[s.mount];
-  return [[`${s.id}·${s.n || 1}${s.usb ? '+USB' : ''}`, 'tg', Tp.tag], [l2, 'tgS', Tp.sub], ...(l3 ? [[l3, 'tgS', Tp.sub]] : [])];
+  return [[sockId(s, s.usb ? '+USB' : ''), 'tg', Tp.tag], [l2, 'tgS', Tp.sub], ...(l3 ? [[l3, 'tgS', Tp.sub]] : [])];
 }
 const lightH = p => p.mount === 'soffit' ? 'по низу марша' : p.z ? hz(p.z) : 'потолок';
 const inItem = (p, f) => { const a = -(f.rot || 0) * Math.PI / 180, dx = p.x - f.x, dy = p.y - f.y;
@@ -490,7 +500,7 @@ function elevEm(id, title, Tp, p){
   const box = [xMin, xm + Tp.u(3) + lv.shelf, p.zMin, Math.max(p.zMax, lv.top + Tp.u(2))];
   const L = labelLayer(Tp, box);
   for (const b of [...obst, ...rl.boxes]) L.obstacle(b);
-  for (const { s, u } of socks) L.add({ x: u, y: s.z, lines: [[`${s.id}·${s.n || 1}${s.usb ? '+USB' : ''}`, 'tg', Tp.tag], [`${s.group} · ${hz(s.z)}`, 'tgS', Tp.sub]], dir: [0, 1], symR: Tp.u(1.8), id: s.id, offsets: [1.5, 4, 8, 13, 19] });
+  for (const { s, u } of socks) L.add({ x: u, y: s.z, lines: [[sockId(s, s.usb ? '+USB' : ''), 'tg', Tp.tag], [`${s.group} · ${hz(s.z)}`, 'tgS', Tp.sub]], dir: [0, 1], symR: Tp.u(1.8), id: s.id, offsets: [1.5, 4, 8, 13, 19] });
   for (const r of rises) L.add({ x: r.u, y: (r.z0 + r.z1) / 2, lines: r.lines, dir: [1, 0], symR: Tp.u(1), id: 'стояк', offsets: [2, 5, 9, 14] });
   const tags = L.render();
   const zm = zMarks(lines, Tp, [...symB, ...L.placed, ...rl.boxes]);
@@ -670,8 +680,9 @@ export function singleLine(){
     s += t(x0 + 32, 104, `${pi1.code} ${pi1.name.toLowerCase()}, ${pi1.spec}${meterOut ? ` — вне щита ${PANEL.id}` : ''}`, 'slC', fs, 'start');
     s += t(x0 + 32, 120, pi1.note, 'slS', fs, 'start');
   }
-  // граница щита (штрихпунктир) — вокруг QF1, шин, УЗИП и групповых аппаратов
-  const yPan = meterOut ? 150 : 32, yPanB = yDev + 100;
+  // граница щита (штрихпунктир) — вокруг QF1, шин, УЗИП и групповых аппаратов; счётчик вне щита — граница ниже блоков
+  // «Щит …» и «Обозначения» (y 28…178), чтобы не перечёркивать их строки, и выше QF1 (y 190)
+  const yPan = meterOut ? 184 : 32, yPanB = yDev + 100;
   s += ln(x0, 126, x0, 190);
   s += `<rect class="slPan" x="22" y="${yPan}" width="${W - 28}" height="${yPanB - yPan}" fill="none"/>` + t(W - 14, yPan + 14, `${PANEL.id} — граница щита`, 'slT', 13, 'end');
   // главный автомат
@@ -1000,8 +1011,8 @@ export function barWall(mode = 'all', o = {}){
   b += lineS(4, 200, BACK_W - 4, 200, 'cab');
   for (const s of SOCKETS) if (s.floor === 1 && (s.y > back1(s.x) - 8 || s.mount === 'flight')) {
     b += lineS(s.x, 200, s.x, s.z + 4, 'cab');
-    b += rectS(s.x - 3.5, s.z - 3.5, s.x + 3.5, s.z + 3.5, s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk');
-    b += textS(s.x, s.z + (s.z > 150 ? 9 : -9), `${s.id}·${s.n}${s.mount === 'flight' ? ' на раме ТВ' : ''}`, 'skT', fs * .55);
+    b += s.kind === 'box' ? boxSym(s.x, s.z, 3.5) : rectS(s.x - 3.5, s.z - 3.5, s.x + 3.5, s.z + 3.5, s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk');
+    b += textS(s.x, s.z + (s.z > 150 ? 9 : -9), sockId(s, s.mount === 'flight' ? ' на раме ТВ' : ''), 'skT', fs * .55);
   }
   for (const p of PIPES) if (p.floor === 1) b += plineS(p.points.map(q => [q[0], Math.min(q[2], 370)]), PIPE_CLS[p.sys]);
   for (const f of FIXTURES) if (f.floor === 1 && f.w) b += rectS(f.x - f.w / 2, f.z0 || 0, f.x + f.w / 2, (f.z0 || 0) + f.h, f.type === 'pump' ? 'pumpR' : 'filtR');
@@ -1236,8 +1247,8 @@ export function transomNode(o = {}){
 }
 
 /* ---------- развёртки стен: что висит на стене и на какой высоте (вид из помещения) ---------- */
-const sockE = (u, s, fs, side = 1, tail = '') => rectS(u - 3.5, s.z - 3.5, u + 3.5, s.z + 3.5, s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk') +
-  textS(u, s.z + side * (5 + fs * .45), `${s.id}·${s.n || 1}${tail}`, 'skT', fs * .55);
+const sockE = (u, s, fs, side = 1, tail = '') => (s.kind === 'box' ? boxSym(u, s.z, 3.5) : rectS(u - 3.5, s.z - 3.5, u + 3.5, s.z + 3.5, s.kind === 'power' ? 'skP' : s.ip44 ? 'skW' : 'sk')) +
+  textS(u, s.z + side * (5 + fs * .45), sockId(s, tail), 'skT', fs * .55);
 /* цепочка размеров по горизонтали: us — отметки вдоль стены, z — уровень, off — отступ размерной линии */
 function chainS(us, z, off, fs){
   const a = [...new Set(us.map(v => Math.round(v * 10) / 10))].sort((p, q) => p - q);
@@ -1669,6 +1680,9 @@ export function legendSymbol(kind){
     /* W1: розетка на развёртке (вид спереди) — квадрат 3 мм с кружком гнезда; кабель одной линией с номерами групп */
     case 'sockE': return s(rectS(-LT.u(1.5), -LT.u(1.5), LT.u(1.5), LT.u(1.5), 'sk') + `<circle class="skC" cx="0" cy="0" r="${r1(LT.u(1))}"/>`);
     case 'sockEW': return s(rectS(-LT.u(1.5), -LT.u(1.5), LT.u(1.5), LT.u(1.5), 'skW') + `<circle class="skC" cx="0" cy="0" r="${r1(LT.u(1))}"/>`);
+    /* коробка подключения (клеммная), не розетка: на плане (boxP) и на развёртке (boxE) — квадрат с крестом */
+    case 'boxP': return s(boxSym(0, 0, 9 * .75));
+    case 'boxE': return s(boxSym(0, 0, LT.u(1.5)));
     case 'cableG': { const h = LT.u(1); return s(plineS([[-26, 0], [26, 0]], 'cab run', 'fill="none"') + plineS([[-h, h], [0, h], [0, -h], [h, -h]], 'cabZ', 'fill="none"') + textS(0, -LT.u(2.6), 'гр.1, 2, 4', 'tgS', LT.sub)); }
     /* знаки легенд на листах (04.12.2026): клетка легенды 18 × 8 мм, 1 мм бумаги ≈ LT.u(1) единиц */
     case 'cam': return s(camSym(-4, 0, 0, LT.sym));
@@ -1690,6 +1704,19 @@ export function legendSymbol(kind){
     case 'pePlan': return s(rectS(-14, -8, 14, 8, 'peR') + textS(0, 0, 'ПЭ', 'tg', LT.sub));
     case 'ext': return s(rectS(-LT.u(1.25), -LT.u(1.25), LT.u(1.25), LT.u(1.25), 'extS'));
     case 'aid': { const h = LT.u(1.25); return s(rectS(-h, -h, h, h, 'aidS') + lineS(-h * .6, 0, h * .6, 0, 'aidX') + lineS(0, -h * .6, 0, h * .6, 'aidX')); }
+    /* ОВ (js/ov-sheets.js): воздуховод в масштабе, на схеме — одной толстой линией, стояк, решётки, вентилятор, клапан,
+       отверстие в фасаде с наружной решёткой, существующее отверстие на развёртке (оценка), движение воздуха, зона 1 м у извещателя */
+    case 'ovDuct': { const b = ovBandS([[-24, 0], [24, 0]], 100, LT.u(.5)); return s(b.k + b.w); }
+    case 'ovDuctS': return s(plineS([[-26, 0], [26, 0]], 'ovS', 'fill="none"'));
+    case 'ovRiser': { const b = ovBandS([[-26, 0], [2, 0]], 100, LT.u(.5)); return s(b.k + b.w + ovRiserS(2, 0, LT.u(1.8))); }
+    case 'ovGrille': return s(ovGrilleS(0, 0, [1, 0], LT.u(5), LT.u(2.2)));
+    case 'ovGrilleS': { const y = LT.u(2.4), W = LT.u(1.2); return s(lineS(-26, y, 26, y, 'ovS') + ovGrilleS(0, y - W / 2 - LT.u(.45), [1, 0], LT.u(3.2), W, { arrow: [0, -1], al: LT.u(3) })); }
+    case 'ovFan': return s(lineS(-26, 0, 26, 0, 'ovS') + ovFanS(0, 0, LT.u(2.4), 0));
+    case 'ovValve': return s(lineS(-26, 0, 26, 0, 'ovS') + ovValveS(0, 0, [1, 0], LT.u(3), LT.u(1.4)));
+    case 'ovOut': return s(`<g class="wT">${rectS(-22, -2.5, 22, 6.5, 'w')}</g>` + ovSleeveS(0, 6.5, -2.5, LT.u(1.1), LT));
+    case 'ovHole': return s(ovHoleS(0, 0, LT.u(1.8)));
+    case 'ovFlow': { const b = ovBandS([[-24, 0], [24, 0]], 100, LT.u(.5)); return s(b.k + b.w + ovArrowS(0, 0, [1, 0], LT.u(2), LT.u(1.2))); }
+    case 'ovZone': return s(ovZoneS(0, 0, 13, LT));
     /* знак «Выход» на ключевых планах ПЭ-3 (js/safety-sheets.js): прямоугольник 4 × 2,2 мм со стрелкой к выходу */
     case 'exitSign': { const w = LT.u(2), h = LT.u(1.1); return s(rectS(-w, -h, w, h, 'peR') + polyS([[-w * .5, -h * .55], [w * .55, 0], [-w * .5, h * .55]], 'ink')); }
     default: return '';

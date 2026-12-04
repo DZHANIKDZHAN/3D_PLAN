@@ -1,10 +1,13 @@
 /* Карточки предметов для прогулки: что это, размеры, сколько потребляет, куда подключено.
    Без 3D — берёт данные из data/ через js/engineering.js и js/bar.js, безопасность — из data/bezopasnost.js;
    3D-модули вешают карточку на предмет (userData.info), а js/app.js показывает её, когда центральная точка
-   в прогулке смотрит на предмет. Карточка: { title, rows: [[подпись, значение], …] }. */
+   в прогулке смотрит на предмет. Карточка: { title, rows: [[подпись, значение], …] }.
+   Вентиляция — из data/ventilyaciya.js: система «ОВ В1» (не путать с водопроводом «В1»), всё — оценка эскиза. */
 import { SOCKETS, GROUPS, PHASES, TOTAL, PANEL, LIGHT_LINES, LIGHT_FEEDS, supply, wiring } from './engineering.js';
 import { GUEST } from './bar.js';
 import { cameraSystem, detectorSpec, extinguisherSpec, evacExit } from '../data/bezopasnost.js';
+import { systems as V_SYS, fans as V_FANS, outlets as V_OUTLETS, material as V_MATERIAL } from '../data/ventilyaciya.js';
+import { floor1 } from '../data/razmery.js';
 
 const n = v => String(Math.round(v * 100) / 100).replace('.', ',');
 const hz = z => `${z >= 0 ? '+' : '−'}${(Math.abs(z) / 100).toFixed(3).replace('.', ',')}`;
@@ -12,10 +15,10 @@ const size = (...v) => v.filter(x => x != null).map(n).join(' × ') + ' см';
 const cut = (s, k = 200) => s.length > k ? s.slice(0, k - 1) + '…' : s;   // 200 — чтобы не терялись «оценка» и «по паспорту» в конце примечаний
 const plural = (k, one, few, many) => k % 10 === 1 && k % 100 !== 11 ? one : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? few : many;
 const grpText = id => { const g = GROUPS.find(q => q.id === id); return g ? `${g.id} · фаза ${g.phase} · дифавтомат ${g.breaker}, 30 мА` : id; };
-/* розетка и группа, от которых питается потребитель */
+/* розетка (или коробка подключения, kind 'box') и группа, от которых питается потребитель */
 function feed(id){
   const s = SOCKETS.find(x => (x.src || []).includes(id));
-  return s ? [['Розетка', `${s.id}, ${hz(s.z)} от пола${s.floor === 2 ? ' 2 этажа' : ''}`], ['Группа щита', grpText(s.group)]] : [];
+  return s ? [[s.kind === 'box' ? 'Коробка подключения' : 'Розетка', `${s.id}, ${hz(s.z)} от пола${s.floor === 2 ? ' 2 этажа' : ''}`], ['Группа щита', grpText(s.group)]] : [];
 }
 const pw = it => it.power ? [['Потребляет', `${n(it.power)} кВт${it.voltage ? `, ${it.voltage} В` : ''}${it.powerEst ? ' — оценка' : ''}`]] : [];
 const wd = it => (it.water || it.drain) ? [['Подключение', [it.water && 'вода', it.drain && 'слив'].filter(Boolean).join(', ')]] : [];
@@ -29,6 +32,18 @@ function camFeed(c){
   return [['Питание', `230 В → адаптер 12 В${s ? `, розетка ${s.id}` : ''}`], ...(g ? [['Группа щита', `${g.id} (${g.code}, ${g.rcd || 'дифавтомат 30 мА'})`]] : [])];
 }
 const camType = () => { const t = cameraSystem.type, m = cameraSystem.make; return t.startsWith('IP-камера') ? t.replace('IP-камера', `IP-камера ${m}`) : `${t}, ${m}`; };
+/* вентиляция: высоты 1 этажа выше пола 2 этажа (стояк) пересчитываются к полу 2 этажа */
+const H1 = floor1.height;
+const hzF = (floor, z) => floor === 1 && z >= H1 ? `${hz(z - H1)} от пола 2 этажа` : `${hz(z)} от пола${floor === 2 ? ' 2 этажа' : ' 1 этажа'}`;
+const vMark = id => (V_SYS.find(s => s.id === id) || {}).mark || `ОВ ${id}`;
+const vOut = id => { const s = V_SYS.find(q => q.id === id); return s ? s.outlets.join(', ') : V_OUTLETS.map(o => o.id).join(', '); };
+const ROLE = { branch: 'ветка — собирает воздух от решёток', trunk: 'общий участок', riser: 'стояк — с 1 этажа на 2 этаж', outlet: 'отвод в отверстие в фасаде' };
+function zSpan(d){
+  const z = d.points.map(q => q[2]), lo = Math.min(...z), hi = Math.max(...z);
+  if (hi - lo < 1) return hzF(d.floor, lo);
+  if (d.floor === 1 && hi >= H1 && lo < H1) return `от ${hzF(1, lo)} до ${hzF(1, hi)}`;
+  return `${hz(lo)} … ${hzF(d.floor, hi)}`;
+}
 
 export const INFO = {
   barItem: it => ({ title: `${it.id} · ${it.name}`, rows: [...model(it), ['Размер', size(it.length, it.depth, it.h)], ...pw(it), ...wd(it), ...feed(it.id), ...note(it)] }),
@@ -49,9 +64,14 @@ export const INFO = {
     ...(SOCKETS.find(s => s.mount === 'counter') ? [['Розетки', `${SOCKETS.find(s => s.mount === 'counter').id} — блок из ${SOCKETS.find(s => s.mount === 'counter').n} гнёзд под кассой`]] : [])] }),
   vitrine: () => ({ title: `${GUEST.vit.name}`, rows: [['Модель', GUEST.vit.model], ['Размер', `${size(GUEST.vit.length, GUEST.vit.depth, GUEST.vit.h)}, длина уточняется`],
     ...pw(GUEST.vit), ...feed('витрина'), ['Примечание', 'стоит за лицевым листом стойки']] }),
-  socket: s => ({ title: `Розетка ${s.id}`, rows: [['Гнёзд', `${s.n || 1}${s.spare ? `, из них запасных ${s.spare}` : ''}${s.usb ? ` + ${s.usb} USB` : ''}`],
+  socket: s => s.kind === 'box' ? INFO.box(s) : ({ title: `Розетка ${s.id}`, rows: [['Гнёзд', `${s.n || 1}${s.spare ? `, из них запасных ${s.spare}` : ''}${s.usb ? ` + ${s.usb} USB` : ''}`],
     ['Высота', `${hz(s.z)} от пола${s.floor === 2 ? ' 2 этажа' : ''}`], ['Исполнение', s.kind === 'power' ? 'силовая 32 А, IP44, или клеммник — по паспорту' : s.ip44 ? 'IP44, влагозащищённая' : s.mount === 'outside' ? 'уличная коробка IP65' : 'обычная, с заземлением'],
     ['Группа щита', grpText(s.group)], ['Включено', cut(s.for || s.users.join(', ') || 'запасная')], ['Нагрузка', `${n(s.kw)} кВт`]] }),
+  // клеммная коробка подключения (не розетка): Р35 — вентилятор ВВ1; мощность вентилятора — оценка
+  box: s => ({ title: `Коробка подключения ${s.id}`, rows: [['Что это', 'клеммная коробка на стене, гнёзд нет'],
+    ['Высота', `${hz(s.z)} от пола${s.floor === 2 ? ' 2 этажа' : ''}`], ['Группа щита', grpText(s.group)],
+    ['Включено', cut(s.for || s.users.join(', ') || '—')],
+    ['Нагрузка', `${n(s.kw)} кВт${(s.src || []).some(id => (V_FANS.find(f => f.id === id) || {}).powerEst) ? ' — оценка' : ''}`], ...note(s)] }),
   sw: s => ({ title: `${s.id} · ${s.name}`, rows: [['Клавиш', String(s.keys)],
     ...LIGHT_LINES.filter(l => l.sw === s.id).map(l => [`Клавиша ${l.keyN}`, `${l.name} (${l.lights.join(', ')})`]), ...note(s)] }),
   light: l => { const line = LIGHT_LINES.find(x => x.lights.includes(l.id));
@@ -86,4 +106,23 @@ export const INFO = {
       ['Ориентация', `как стоит читающий${turn ? ` — план повёрнут на ${turn}°` : ''}`],
       ['Выход', `${p.floor !== evacExit.floor ? 'вниз по лестнице, ' : ''}через тамбур ${evacExit.name.replace(/^Выход\s*/, '')}`],
       ...(p.alt ? [['Примечание', cut(p.alt)]] : [])] }; },
+  /* ---- вентиляция, этап 8 (data/ventilyaciya.js): трассы, расходы, места и вентилятор — оценка эскиза ---- */
+  duct: d => ({ title: `${vMark(d.sys)} · Воздуховод ${d.id}`, rows: [['Что это', ROLE[d.role] || d.role], ['Сечение', `круглый, Ø ${d.d} мм`],
+    ['Расход', `${d.flow} м³/ч — оценка`], ['Высота оси', `${zSpan(d)} — оценка`], ['Материал', cut(V_MATERIAL, 120)], ...note(d)] }),
+  grille: g => ({ title: `${g.id} · Вытяжная решётка ${vMark(g.sys)}`, rows: [['Место', g.place], ['Размер', `${g.size} мм`],
+    ['Расход', `${g.flow} м³/ч — оценка`], ['Высота', `${hzF(g.floor, g.z)} — оценка`],
+    ['Куда', `по воздуховоду к вентилятору ${(V_SYS.find(s => s.id === g.sys) || {}).fan || ''} и наружу через ${vOut(g.sys)}`], ...note(g)] }),
+  fan: f => ({ title: `${f.id} · ${f.name}`, rows: [['Система', `${vMark(f.sys)} — ${low((V_SYS.find(s => s.id === f.sys) || {}).name || 'вытяжка')}`],
+    ['Расход', `${f.flow} м³/ч — оценка`], ...pw(f), ...feed(f.id),
+    ['Высота', `${f.axis === 'z' ? `корпус ${hz(f.z - f.len / 2)} … ${hzF(f.floor, f.z + f.len / 2)}` : `ось ${hzF(f.floor, f.z)}`} — оценка`],
+    ['Управление', cut(f.control || '—')], ...note(f)] }),
+  valve: v => ({ title: `${v.id} · ${v.name}`, rows: [['Система', vMark(v.sys)], ['Высота оси', `${hzF(v.floor, v.z)} — оценка`], ...note(v)] }),
+  fitting: f => ({ title: `${{ tee: 'Тройник', split: 'Тройник на два отверстия', reducer: 'Переход' }[f.type] || 'Фасонная часть'} ${vMark(((f.sys && V_SYS.find(q => q.id === f.sys)) || V_SYS[0] || {}).id)}`,
+    rows: [['Диаметр', `Ø ${f.d} мм`], ['Высота оси', `${hzF(f.floor, f.z)} — оценка`], ...note(f)] }),
+  // отверстия в фасаде — существующие, по фото фасада (решение владельца — вывести в них вытяжку); всё — замерить
+  outlet: o => ({ title: `${o.id} · Отверстие в фасаде (существующее)`, rows: [['Диаметр', `≈${o.d} мм — по фото, оценка`],
+    ['Центр', `≈${hzF(o.floor, o.z)} — оценка`], ['Как найти', cut(o.find, 240)], ['Замерить', cut(o.note, 240)],
+    ['Решение', `выход вытяжки ${vMark((V_SYS.find(s => s.outlets.includes(o.id)) || V_SYS[0] || {}).id)} — в два существующих отверстия в фасаде (решение владельца)`]] }),
+  outsideGrille: (g, o) => ({ title: `${g.id} · Наружная решётка на ${g.outlet}`, rows: [['Размер', g.size],
+    ['Центр', `${o ? `≈${hzF(o.floor, o.z)}` : hzF(g.floor, g.z)} — оценка`], ...note(g)] }),
 };

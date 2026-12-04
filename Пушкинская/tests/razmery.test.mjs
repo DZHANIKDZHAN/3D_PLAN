@@ -11,6 +11,10 @@ import * as E from '../js/engineering.js';
 import { safetyPlan, evacMaket, safetyKeyPlan } from '../js/safety-sheets.js';   // листы СВН, ПС, ПЭ
 import { vkAxo } from '../js/vk-schemes.js';                                      // схемы систем ВК
 import { panelFront } from '../js/panel-sheet.js';                                // щит ЩР-1: вид спереди
+import { ovPlan, ovAxo, ovWall } from '../js/ov-sheets.js';                       // листы ОВ (этап 8)
+import * as V from '../data/ventilyaciya.js';                                     // вентиляция ОВ В1
+import { detectors } from '../data/bezopasnost.js';
+import { HEAD_CLEAR } from '../js/walk-zones.js';                                 // высота над проходом, 2,0 м
 
 const { D } = G;
 let errors = 0, warns = 0;
@@ -130,6 +134,74 @@ for (const l of E.lines) if (l.floor === 1) for (const q of l.points) if (q[0] <
   ok(q[2] <= G.soffitAt(q[1]) - 5, `трасса «${l.group}»: точка (${q}) выше низа нижнего марша ${G.soffitAt(q[1]).toFixed(0)}`);
 console.log(`Электрика: Руст ${E.TOTAL.kw} кВт, Рр ${E.TOTAL.demand} из ${E.TOTAL.limit} кВт; фазы ${E.PHASES.map(p => `${p.phase} ${p.demand}`).join(', ')}; гнёзд ${E.TOTAL.outlets} (запасных ${E.TOTAL.spares}); провода ${E.TOTAL.cableM} м`);
 
+// Вентиляция ОВ В1 (этап 8, data/ventilyaciya.js): участки соединены в одну сеть и кончаются в отверстиях фасада; вентилятор —
+// в потребителях и в одной коробке своей группы; решётки на воздуховоде и не ближе 1 м от извещателей; воздуховод под потолком,
+// балками и маршем; над проходами не ниже 2,0 м (на 2 этаже ниже — только у стены фасада, там препятствие прогулки).
+{
+  const abs = (fl, q) => [q[0], q[1], q[2] + (fl === 2 ? G.H1 : 0)];
+  const near = (a, b, t = 1) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= t;
+  const segDist = (p, a, b) => { const v = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], L2 = v[0]**2 + v[1]**2 + v[2]**2 || 1;
+    const t = Math.max(0, Math.min(1, ((p[0]-a[0])*v[0] + (p[1]-a[1])*v[1] + (p[2]-a[2])*v[2]) / L2));
+    return Math.hypot(p[0]-a[0]-t*v[0], p[1]-a[1]-t*v[1], p[2]-a[2]-t*v[2]); };
+  const DU = V.ducts.map(d => ({ ...d, P: d.points.map(q => abs(d.floor, q)) }));
+  const onDuct = (p, tol) => DU.some(d => d.P.slice(1).some((b, i) => segDist(p, d.P[i], b) <= d.d / 20 + tol));
+  const vertexOfOther = (d, p) => DU.some(o => o !== d && o.P.some(q => near(p, q)));
+  for (const d of DU) {
+    ok(d.points.length >= 2 && d.d > 0 && d.flow > 0, `ОВ ${d.id}: меньше двух точек, нет Ø или расхода`);
+    ok(V.systems.some(s => s.id === d.sys), `ОВ ${d.id}: нет системы ${d.sys}`);
+    const s = d.P[0], e = d.P.at(-1);
+    ok(vertexOfOther(d, s) || V.grilles.some(g => g.sys === d.sys && segDist(abs(g.floor, [g.x, g.y, g.z]), d.P[0], d.P[1]) <= d.d / 20 + 12),
+      `ОВ ${d.id}: начало (${d.points[0]}) не соединено с другим участком и у него нет решётки`);
+    if (d.role === 'outlet') ok(V.outlets.some(o => o.floor === d.floor && near(d.points.at(-1), [o.x, o.y, o.z])), `ОВ ${d.id}: конец не в отверстии в фасаде`);
+    else ok(vertexOfOther(d, e), `ОВ ${d.id}: конец (${d.points.at(-1)}) не соединён с другим участком`);
+  }
+  // все участки — одна связная сеть; каждое отверстие системы принимает свой участок
+  const comp = new Set([DU[0]]);
+  for (let grow = true; grow;) { grow = false; for (const d of DU) if (!comp.has(d) && [...comp].some(c => c.P.some(p => d.P.some(q => near(p, q))))) { comp.add(d); grow = true; } }
+  ok(comp.size === DU.length, `ОВ: воздуховоды не соединены в одну сеть (${DU.filter(d => !comp.has(d)).map(d => d.id).join(', ')})`);
+  for (const s of V.systems) for (const id of s.outlets) ok(V.outlets.some(o => o.id === id) && DU.some(d => d.sys === s.id && d.role === 'outlet' && near(d.points.at(-1), (o => [o.x, o.y, o.z])(V.outlets.find(o => o.id === id)))), `ОВ ${s.id}: в отверстие ${id} не приходит воздуховод`);
+  // вентилятор: на воздуховоде, в потребителях, ровно в одной розетке или коробке; группа щита с фазой и нагрузкой
+  for (const f of V.fans) {
+    ok(onDuct(abs(f.floor, [f.x, f.y, f.z]), 1), `ОВ ${f.id}: вентилятор не на воздуховоде`);
+    ok(E.CONSUMERS.some(c => c.id === f.id), `${f.id}: вентилятора нет в потребителях (CONSUMERS)`);
+    const owners = E.SOCKETS.filter(s => (s.src || []).includes(f.id));
+    ok(owners.length === 1 && owners[0].id === f.socket && owners[0].group === f.group, `${f.id}: питание — не ровно одна точка ${f.socket} группы ${f.group}`);
+    const g = E.GROUPS.find(x => x.id === f.group);
+    ok(g && !g.spare && g.kw > 0 && E.PHASES.some(p => p.phase === g.phase && p.groups.includes(g.id)), `${f.group}: группы вентилятора нет, нет фазы или нагрузки`);
+  }
+  for (const v of V.valves) ok(onDuct(abs(v.floor, [v.x, v.y, v.z]), 1), `ОВ ${v.id}: клапан не на воздуховоде`);
+  for (const s of V.systems) ok(V.fans.some(f => f.id === s.fan), `ОВ ${s.id}: нет вентилятора ${s.fan}`);
+  ok(E.BOXES.length === E.TOTAL.boxes && E.GROUPS.every(g => g.outlets === g.sockets.filter(s => s.kind !== 'box').reduce((a, s) => a + (s.n || 1), 0)), 'коробки подключения посчитаны как гнёзда розеток');
+  // решётки: на своём воздуховоде; не ближе 1 м от автономных извещателей (СП 484.1311500.2020, п. 6.6.32)
+  let near1 = null;
+  for (const g of V.grilles) {
+    const p = abs(g.floor, [g.x, g.y, g.z]);
+    ok(onDuct(p, 12), `ОВ ${g.id}: решётка не на воздуховоде`);
+    for (const t of detectors) { const dd = Math.hypot(p[0] - t.x, p[1] - t.y, p[2] - (t.z + (t.floor === 2 ? G.H1 : 0)));
+      ok(dd >= 100, `ОВ ${g.id} и ${t.id}: решётка ближе 1 м от извещателя (${dd.toFixed(0)} см)`); if (!near1 || dd < near1[2]) near1 = [g.id, t.id, dd]; }
+  }
+  ok(Math.abs(V.systems.reduce((a, s) => a + s.flow, 0) - V.grilles.reduce((a, g) => a + g.flow, 0)) < 1, 'ОВ: расход системы не равен сумме расходов решёток');
+  // высоты: под потолком и балками 2 этажа, под верхним маршем; над проходами 1 этажа — не ниже 2,0 м;
+  // на 2 этаже ниже 2,0 м — только у стены фасада (там в прогулке препятствие, js/walk-zones.js)
+  let low1 = Infinity;
+  for (const d of V.ducts) { const r = d.d / 20;
+    for (let i = 1; i < d.points.length; i++) { const a = d.points[i - 1], b = d.points[i], n = Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]) / 5) || 1;
+      for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0]-a[0])*t, y = a[1] + (b[1]-a[1])*t, z = a[2] + (b[2]-a[2])*t, fl = d.floor === 1 && z >= G.H1 ? 2 : d.floor, zz = fl !== d.floor ? z - G.H1 : z;
+        if (fl === 2 && x < G.STORE_X - 1) {
+          ok(zz + r <= G.ceilAt(y) + .01, `ОВ ${d.id}: выше потолка 2 этажа у (${x.toFixed(0)}, ${y.toFixed(0)})`);
+          if (G.BEAMS.some(bm => x + r > bm.x0 && x - r < bm.x1 && y < bm.y1)) ok(zz + r <= G.BEAM_Z, `ОВ ${d.id}: пересекает балку у x=${x.toFixed(0)}`);
+          ok(zz - r >= HEAD_CLEAR || y <= 40, `ОВ ${d.id}: низ +${((zz - r) / 100).toFixed(2)} ниже 2,0 м в зале, не у стены фасада (${x.toFixed(0)}, ${y.toFixed(0)})`);
+        }
+        if (fl === 1) { low1 = Math.min(low1, zz - r);
+          if (y >= G.FLIGHT_Y) ok(zz + r <= G.underFlight(x) + .01, `ОВ ${d.id}: выше низа верхнего марша у x=${x.toFixed(0)}`);
+          ok(zz - r >= HEAD_CLEAR, `ОВ ${d.id}: низ +${((zz - r) / 100).toFixed(2)} на 1 этаже ниже 2,0 м`); }
+      } } }
+  console.log(`Вентиляция ОВ В1: ${V.ducts.length} участков, ${V.grilles.length} решёток, ${V.systems.reduce((a, s) => a + s.flow, 0)} м³/ч (оценка); низ воздуховода на 1 этаже — от +${(low1 / 100).toFixed(2)}; ближе всех к извещателю — ${near1 ? `${near1[0]}–${near1[1]} ${(near1[2] / 100).toFixed(2)} м` : '—'}`);
+  // знаки условных обозначений листов ОВ
+  for (const k of ['ovDuct', 'ovDuctS', 'ovRiser', 'ovGrille', 'ovGrilleS', 'ovFan', 'ovValve', 'ovOut', 'ovHole', 'ovFlow', 'ovZone']) {
+    const s = SH.legendSymbol(k); ok(s && s.length > 20 && !s.includes('NaN') && !s.includes('undefined'), `знак ${k}: пустой или с NaN`); }
+}
+
 for (const [name, f] of [['план 1 этажа', planF1], ['план 2 этажа', planF2], ['разрез А–А', sectionA], ['разрез Б–Б', sectionB], ['схема бара', planBar], ['гостевой бар спереди', elevGuest],
   ['ЭО 1 этажа', () => SH.elecPlan(1, 'eo')], ['ЭО 2 этажа', () => SH.elecPlan(2, 'eo')], ['ЭМ 1 этажа', () => SH.elecPlan(1, 'em')], ['ЭМ 2 этажа', () => SH.elecPlan(2, 'em')],
   ['однолинейная схема', SH.singleLine], ['ВК 1 этажа', SH.vkPlan1], ['ВК 2 этажа', SH.vkPlan2], ['развёртка бара', SH.barWall],
@@ -141,7 +213,8 @@ for (const [name, f] of [['план 1 этажа', planF1], ['план 2 эта�
   ['план эвакуации ПЭ1', () => evacMaket('ПЭ1')], ['план эвакуации ПЭ2', () => evacMaket('ПЭ2')],
   ['ключевой план 1 этажа', () => safetyKeyPlan(1)], ['ключевой план 2 этажа', () => safetyKeyPlan(2)],
   ['схема системы В1', () => vkAxo('В1')], ['схемы систем К1, К1Н', () => vkAxo('К')], ['щит ЩР-1 спереди', () => panelFront()],
-  ['подоснова 1 этажа', () => basePlan(1)], ['подоснова 2 этажа', () => basePlan(2)]]) {
+  ['подоснова 1 этажа', () => basePlan(1)], ['подоснова 2 этажа', () => basePlan(2)],
+  ['ОВ план 1 этажа', () => ovPlan(1)], ['ОВ план 2 этажа', () => ovPlan(2)], ['схема системы ОВ В1', () => ovAxo()], ['ОВ стена фасада у отверстий', () => ovWall()]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name}: в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name}: не строится — ${e.message}`); }
 }
@@ -166,9 +239,22 @@ for (const [name, f] of [['АР-план 1 этажа', () => planF1({ album: tr
   ['ПЭ-ключевой план 1 этажа', () => safetyKeyPlan(1, { scale: 100 })], ['ПЭ-ключевой план 2 этажа', () => safetyKeyPlan(2, { scale: 100 })],
   ['ПЭ1, лист', () => evacMaket('ПЭ1')], ['ПЭ2, лист', () => evacMaket('ПЭ2')], ['ЭМ-щит, лист', () => panelFront({ scale: 2.5 })],
   ['ключевой план 1 этажа, экспликация', () => basePlan(1, { scale: 100, roomStyle: 'key', margin: 2 })],
-  ['ключевой план 2 этажа, экспликация', () => basePlan(2, { scale: 100, roomStyle: 'key', margin: 2 })]]) {
+  ['ключевой план 2 этажа, экспликация', () => basePlan(2, { scale: 100, roomStyle: 'key', margin: 2 })],
+  ['ОВ-план 1 этажа, лист', () => ovPlan(1, { scale: 50 })], ['ОВ-план 2 этажа, лист', () => ovPlan(2, { scale: 50 })],
+  ['ОВ-схема системы В1, лист', () => ovAxo({ scale: 50 })], ['ОВ-стена у отверстий, лист', () => ovWall({ scale: 25 })]]) {
   try { const svg = f(); ok(svg.startsWith('<svg') && !svg.includes('NaN') && !svg.includes('undefined'), `${name} (альбом, мм): в чертеже NaN или undefined`); }
   catch (e) { ok(false, `${name} (альбом, мм): не строится — ${e.message}`); }
+}
+// листы ОВ в масштабе альбома: подписи встали без наложений (labelLayer пишет в консоль «подпись не помещается»)
+{
+  const was = console.warn, got = [];
+  console.warn = (...a) => got.push(a.join(' '));
+  try { ovPlan(1, { scale: 50 }); ovPlan(2, { scale: 50 }); ovAxo({ scale: 50 }); ovWall({ scale: 25 }); } finally { console.warn = was; }
+  ok(!got.length, `листы ОВ (альбом, мм): ${got.join('; ')}`);
+  // группа вентилятора — в щите, с фазой; на однолинейной схеме щита есть её аппарат
+  for (const f of V.fans) { const g = E.GROUPS.find(x => x.id === f.group);
+    ok(g && /^L[123]$/.test(g.phase || ''), `${f.group}: нет группы вентилятора ${f.id} или у неё нет фазы`);
+    ok(g && SH.singleLine().includes(g.code), `${f.group}: аппарата ${g?.code} нет на однолинейной схеме щита`); }
 }
 PAPER.units = 'cm';
 

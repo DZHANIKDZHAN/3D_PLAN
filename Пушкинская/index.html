@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@600;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=202612041124">
+<link rel="stylesheet" href="css/style.css?v=202612050102">
 </head>
 <!-- Разметка страницы. Размеры — data/razmery.js, код — js/app.js, оформление — css/style.css. -->
 <body>
@@ -153,7 +153,8 @@
           <li>Высота тамбура. Сейчас он нарисован на всю высоту этажа.</li>
           <li>Точное место ввода воды и канализации — сейчас по фото; санузел ставится за новой стеной у склада.</li>
           <li>Место щита ЩР-1: сейчас висит над мойкой, перенос обсуждается.</li>
-          <li>Вентиляция и вытяжка.</li>
+          <li>Два отверстия вентиляции в фасаде у круглого окна (Отв1, Отв2): найти изнутри на 2 этаже между перилами второго света и окном, около 1,2 м от пола, замерить место, высоту и диаметр, проверить, что они сквозные. Сейчас места — по фото фасада.</li>
+          <li>Вентиляция ОВ В1: трасса воздуховода, расходы и вентилятор — оценка эскиза; как включать вентилятор (выключатель или регулятор скорости) — решить.</li>
           <li>Места камер, датчиков дыма, огнетушителей и планов эвакуации — оценка, уточняются на месте. Сигнал Wi-Fi у камер проверить, особенно в складе.</li>
           <li>Пожарная сигнализация: автономные датчики дыма её не заменяют, нужен проект АПС.</li>
         </ul>
@@ -168,6 +169,8 @@
           <li>Толщина стен и перекрытия условные, только для чертежа. Размеры комнат — по замерам изнутри.</li>
           <li>Видеонаблюдение — 5 IP-камер Hikvision: видео идёт по Wi-Fi, к каждой камере только розетка 230 В под адаптер 12 В. Датчики дыма — 6 автономных, на батарейках, без проводов.</li>
           <li>Огнетушители — по два на каждом этаже, аптечка — в баре. Планы эвакуации — у входа на 1 этаже и у выхода на лестницу на 2 этаже.</li>
+          <li>Вентиляция — одна общая вытяжная система ОВ В1 (решение владельца 04.12.2026): воздух из санузла, зала 2 этажа и бара под верхним маршем собирает один воздуховод, вентилятор ВВ1 выводит его в два существующих отверстия в фасаде у круглого окна. Кнопка «Вентиляция» показывает и прячет её в 3D.</li>
+          <li>Кондиционирование — решение позже: неизвестно, куда ставить наружный блок; питание оставлено в резерве щита (гр.13).</li>
         </ul>
       </section>
     </aside>
@@ -175,8 +178,8 @@
 </div>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612041124","./js/eng3d.js":"./js/eng3d.js?v=202612041124","./js/engineering.js":"./js/engineering.js?v=202612041124","./js/geometry.js":"./js/geometry.js?v=202612041124","./js/info.js":"./js/info.js?v=202612041124","./js/interior3d.js":"./js/interior3d.js?v=202612041124","./js/panel-sheet.js":"./js/panel-sheet.js?v=202612041124","./js/plans.js":"./js/plans.js?v=202612041124","./js/safety-sheets.js":"./js/safety-sheets.js?v=202612041124","./js/sheets.js":"./js/sheets.js?v=202612041124","./js/vk-schemes.js":"./js/vk-schemes.js?v=202612041124","./js/walk-zones.js":"./js/walk-zones.js?v=202612041124","./data/bezopasnost.js":"./data/bezopasnost.js?v=202612041124","./data/elektrika.js":"./data/elektrika.js?v=202612041124","./data/mebel.js":"./data/mebel.js?v=202612041124","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612041124","./data/otdelka.js":"./data/otdelka.js?v=202612041124","./data/razmery.js":"./data/razmery.js?v=202612041124","./data/santehnika.js":"./data/santehnika.js?v=202612041124"}}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","./js/bar.js":"./js/bar.js?v=202612050102","./js/eng3d.js":"./js/eng3d.js?v=202612050102","./js/engineering.js":"./js/engineering.js?v=202612050102","./js/geometry.js":"./js/geometry.js?v=202612050102","./js/info.js":"./js/info.js?v=202612050102","./js/interior3d.js":"./js/interior3d.js?v=202612050102","./js/ov-sheets.js":"./js/ov-sheets.js?v=202612050102","./js/panel-sheet.js":"./js/panel-sheet.js?v=202612050102","./js/plans.js":"./js/plans.js?v=202612050102","./js/safety-sheets.js":"./js/safety-sheets.js?v=202612050102","./js/sheets.js":"./js/sheets.js?v=202612050102","./js/vk-schemes.js":"./js/vk-schemes.js?v=202612050102","./js/walk-zones.js":"./js/walk-zones.js?v=202612050102","./data/bezopasnost.js":"./data/bezopasnost.js?v=202612050102","./data/elektrika.js":"./data/elektrika.js?v=202612050102","./data/mebel.js":"./data/mebel.js?v=202612050102","./data/oborudovanie.js":"./data/oborudovanie.js?v=202612050102","./data/otdelka.js":"./data/otdelka.js?v=202612050102","./data/razmery.js":"./data/razmery.js?v=202612050102","./data/santehnika.js":"./data/santehnika.js?v=202612050102","./data/ventilyaciya.js":"./data/ventilyaciya.js?v=202612050102"}}
 </script>
-<script type="module" src="js/app.js?v=202612041124"></script>
+<script type="module" src="js/app.js?v=202612050102"></script>
 </body>
 </html>

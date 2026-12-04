@@ -1,7 +1,8 @@
 /* 3D инженерии: светильники, розетки и выключатели, ретро-кабель на изоляторах, трубы воды и канализации,
-   сололифт и фильтр, телевизоры и вывеска; безопасность — камеры, датчики дыма, огнетушители, аптечка, планы эвакуации.
-   Данные — data/elektrika.js, data/santehnika.js, data/oborudovanie.js, data/bezopasnost.js.
-   Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, wires, vk, media, safe).
+   сололифт и фильтр, телевизоры и вывеска; безопасность — камеры, датчики дыма, огнетушители, аптечка, планы эвакуации;
+   вентиляция ОВ В1 — воздуховоды, решётки, вентилятор, обратные клапаны, отверстия в фасаде и наружные решётки.
+   Данные — data/elektrika.js, data/santehnika.js, data/oborudovanie.js, data/bezopasnost.js, data/ventilyaciya.js.
+   Вызывается из interior3d.js; предметы раскладываются по группам кнопок (CATS: el, wires, vk, media, safe, vent).
    Координаты данных — см: X вдоль фасада, Y вглубь, Z от пола своего этажа; в three.js (X·S, Z·S, −Y·S). */
 import * as THREE from 'three';
 import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt, underFlight, VEST_X0, VEST_D, T, DOOR_U0, DOOR_U1, TRANSOM,
@@ -9,14 +10,22 @@ import { H1, SLAB, W1, SW, RAIL_X, FLIGHT_Y, LEN2, STORE_X, back1, back2, ceilAt
 import { points as ELEC_POINTS } from '../data/elektrika.js';
 import { CABLES, laneOf, SOCKETS } from './engineering.js';
 import { INFO } from './info.js';
+import { FAN_K } from './walk-zones.js';
 import { pipes as PIPES, fixtures as FIXTURES } from '../data/santehnika.js';
 import { equipment as EQUIPMENT } from '../data/oborudovanie.js';
+import { finishes as FINISHES } from '../data/otdelka.js';
 import { cameras as CAMERAS, detectors as DETECTORS, extinguishers as EXTINGUISHERS, firstAid as FIRST_AID,
   evacPlans as EVAC_PLANS, evacRoutes as EVAC_ROUTES } from '../data/bezopasnost.js';
+import { ducts as V_DUCTS, grilles as V_GRILLES, fans as V_FANS, valves as V_VALVES, fittings as V_FITTINGS,
+  outlets as V_OUTLETS, outsideGrilles as V_OUT, systems as V_SYS } from '../data/ventilyaciya.js';
 
 const S = 0.01;
 const v3 = (x, y, z) => new THREE.Vector3(x * S, z * S, -y * S);
 const std = o => new THREE.MeshStandardMaterial(o);
+/* воздуховоды окрашены в цвет потолка (data/otdelka.js, чёрный; окраска — оценка): в 3D чуть светлее и с металлическим
+   блеском, чтобы на чёрном потолке читались */
+const CEIL_COLOR = (FINISHES.find(f => f.surface === 'potolok' && f.color) || {}).color || '#8d9296';
+const DUCT_COLOR = new THREE.Color(CEIL_COLOR).lerp(new THREE.Color(0x9aa0a6), .28);
 const MAT = {
   socket: std({ color: 0xf4f1ea, roughness: .35 }),
   socketW: std({ color: 0x9aa1a6, roughness: .45 }),
@@ -40,6 +49,11 @@ const MAT = {
   ext: std({ color: 0xc8161e, roughness: .35 }),                       // огнетушитель, крест аптечки
   metal: std({ color: 0x8d9296, roughness: .3, metalness: .7 }),       // головка огнетушителя, кронштейн
   frame: std({ color: 0xc9ccce, roughness: .4, metalness: .5 }),       // рамка плана эвакуации
+  duct: std({ color: DUCT_COLOR, roughness: .38, metalness: .55 }),    // воздуховод ОВ В1
+  fan: std({ color: 0x4a5056, roughness: .45, metalness: .35 }),       // корпус вентилятора
+  valve: std({ color: 0xa9aeb2, roughness: .3, metalness: .75 }),      // обратный клапан — оцинковка
+  grille: std({ color: 0xb9bdc0, roughness: .4, metalness: .4 }),      // рамка решётки
+  slot: std({ color: 0x0d0e10, roughness: .8 }),                       // щели решётки
 };
 
 function canvasMat(w, h, draw, emissive = 1){
@@ -168,6 +182,15 @@ function boxAt(parent, x0, x1, y0, y1, z0, z1, m){
   mesh.position.set((x0 + x1) / 2 * S, (z0 + z1) / 2 * S, -(y0 + y1) / 2 * S); parent.add(mesh); return mesh;
 }
 const zW = (floor, z) => z + (floor === 2 ? H1 : 0);
+const ball = (parent, q, r, m) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r * S, 16, 12), m); s.position.copy(v3(...q)); parent.add(s); return s; };
+/* группа со своими осями: u — вдоль (X группы), nn — нормаль лица (Y группы); векторы — в осях данных (x, y, z) */
+const d3 = q => new THREE.Vector3(q[0], q[2], -q[1]);
+function frameAt(parent, P, u, nn){
+  const X = d3(u).normalize(), Y = d3(nn).normalize(), Z = new THREE.Vector3().crossVectors(X, Y);
+  const g = new THREE.Group(); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+  g.position.copy(v3(...P)); parent.add(g); return g;
+}
+const inFrame = (f, w, t, h, m, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * S, t * S, h * S), m); b.position.set(x * S, y * S, z * S); f.add(b); return b; };
 
 /* у какой стены стоит точка: нормаль внутрь помещения или null */
 function wallNormal(p){
@@ -272,7 +295,9 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     if (p.mount === 'counter') { boxAt(g, p.x - k * 2.3, p.x + k * 2.3, p.y - 2.5, p.y + 2.5, z - 2.5, z + 2.5, MAT.socket); continue; }
     if (p.mount === 'table') { boxAt(g, p.x - 12, p.x + 12, p.y - 4, p.y + 4, z, z + 1.2, MAT.tvFrame); continue; }
     if (p.mount === 'outside') { boxAt(g, p.x - 6, p.x + 6, p.y + 1, p.y + 9, z - 6, z + 6, MAT.socketW); continue; }
-    const w = 8 + (k - 1) * 7, d = p.kind === 'power' ? 7 : 3.5, h = p.kind === 'power' ? 11 : 8;
+    // kind 'box' — клеммная коробка подключения (Р35 — вентилятор ВВ1): серый короб 10 × 10 × 6, без гнёзд
+    const bx = p.kind === 'box', w = bx ? 10 : 8 + (k - 1) * 7, d = bx ? 6 : p.kind === 'power' ? 7 : 3.5, h = bx ? 10 : p.kind === 'power' ? 11 : 8;
+    if (bx) { if (n) wallBox(g, p.x, p.y, n, w, z - h / 2, z + h / 2, 0, d, MAT.socketW); else boxAt(g, p.x - w / 2, p.x + w / 2, p.y - 3, p.y + 3, z - h / 2, z + h / 2, MAT.socketW); continue; }
     if (n && n[0]) boxAt(g, n[0] > 0 ? p.x : p.x - d, n[0] > 0 ? p.x + d : p.x, p.y - w / 2, p.y + w / 2, z - h / 2, z + h / 2, m);
     else if (n) boxAt(g, p.x - w / 2, p.x + w / 2, n[1] > 0 ? p.y : p.y - d, n[1] > 0 ? p.y + d : p.y, z - h / 2, z + h / 2, m);
     else boxAt(g, p.x - w / 2, p.x + w / 2, p.y - 2, p.y + 2, z - h / 2, z + h / 2, m);
@@ -461,5 +486,103 @@ export function buildEngineering({ C1, C2, g1, g2, labels }){
     const pl = new THREE.Mesh(new THREE.PlaneGeometry((p.w - 1.6) * S, (p.h - 1.6) * S), evacMat(p));
     pl.rotation.y = Math.atan2(n[0], -n[1]); pl.position.copy(v3(w.x + n[0] * 1.25, w.y + n[1] * 1.25, zc)); g.add(pl);
     lab(p.floor, 'План эвакуации', [w.x + n[0] * 10, w.y + n[1] * 10, zc + p.h / 2 + 15]);
+  }
+
+  /* ---- вентиляция ОВ В1 (data/ventilyaciya.js, этап 8): всё — оценка эскиза; кнопка «Вентиляция» (CATS: vent).
+     Низкие части у фасада 2 этажа (спуск, вентилятор, отводы) — препятствия прогулки, их считает js/walk-zones.js.
+     Высоты 1 этажа выше H1 (стояк) — уже над полом 2 этажа, как стояки в santehnika.js. ---- */
+  const VN = fl => fl === 2 ? C2('vent') : C1('vent');
+  const vlab = (floor, text, pos) => labels.push({ floor, cat: 'vent', text, pos, cls: 'soft' });
+  const MARK = id => (V_SYS.find(s => s.id === id) || {}).mark || `ОВ ${id}`;
+  const Wv = (fl, q) => [q[0], q[1], zW(fl, q[2])];                         // точка данных → высота от пола 1 этажа
+  const vSegs = V_DUCTS.flatMap(d => d.points.slice(1).map((b, i) => [Wv(d.floor, d.points[i]), Wv(d.floor, b)]));
+  const unit = q => { const L = Math.hypot(...q); return L > 1e-6 ? q.map(v => v / L) : null; };
+  // направление воздуховода у точки P (ближайший участок); flat — только не вертикальные участки
+  const tangentAt = (P, flat) => {
+    let best = null, bd = Infinity;
+    for (const [A, B] of vSegs) {
+      const D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L2 = D[0] ** 2 + D[1] ** 2 + D[2] ** 2;
+      if (!L2 || flat && Math.hypot(D[0], D[1]) < 1) continue;
+      const t = Math.max(0, Math.min(1, ((P[0] - A[0]) * D[0] + (P[1] - A[1]) * D[1] + (P[2] - A[2]) * D[2]) / L2));
+      const dd = Math.hypot(A[0] + D[0] * t - P[0], A[1] + D[1] * t - P[1], A[2] + D[2] * t - P[2]);
+      if (dd < bd) { bd = dd; best = D; }
+    }
+    return (best && unit(best)) || [1, 0, 0];
+  };
+  // воздуховоды: ось — цилиндр Ø d, в изломах — шар (отвод)
+  for (const d of V_DUCTS) {
+    const g = sub(VN(d.floor), INFO.duct(d)), pts = d.points.map(q => Wv(d.floor, q)), r = d.d / 20;
+    for (let i = 1; i < pts.length; i++) seg(g, pts[i - 1], pts[i], r, MAT.duct, 20);
+    for (const q of pts.slice(1, -1)) ball(g, q, r * 1.02, MAT.duct);
+  }
+  // тройники и переходы — шар на соединении; переходы у отверстий скрыты в отводе (их показывает фланец отверстия)
+  for (const f of V_FITTINGS) {
+    if (f.type === 'reducer' && V_OUTLETS.some(o => o.x === f.x && o.z === f.z)) continue;
+    ball(sub(VN(f.floor), INFO.fitting(f)), Wv(f.floor, [f.x, f.y, f.z]), f.d / 20 * 1.1, MAT.duct);
+  }
+  // решётки: рамка с щелями, лицо — на точке z данных, вдоль воздуховода; face — куда смотрит лицо
+  for (const gr of V_GRILLES) {
+    const [w, h] = String(gr.size).split(/[×x]/).map(v => Number(v) / 10), P = Wv(gr.floor, [gr.x, gr.y, gr.z]);
+    const up = [0, 0, gr.face === 'up' ? 1 : -1], u = tangentAt(P, true), k = up[2] * u[2];
+    const nn = unit([up[0] - k * u[0], up[1] - k * u[1], up[2] - k * u[2]]) || up;
+    const f = frameAt(sub(VN(gr.floor), INFO.grille(gr)), P, u, nn);
+    inFrame(f, w + 2, 1, h + 2, MAT.grille, 0, -.3);
+    const nS = Math.max(4, Math.round(w / 2.5));
+    for (let i = 0; i < nS; i++) inFrame(f, .9, .25, h - 1.5, MAT.slot, -w / 2 + (i + .5) * w / nS, .3);
+    vlab(gr.floor, `${gr.id} · ${gr.flow} м³/ч`, [gr.x, gr.y + (gr.y < 60 ? 25 : 0), P[2] + (gr.face === 'up' ? 18 : -16)]);
+  }
+  // вентилятор: корпус шире патрубка (FAN_K — для вида и прогулки, оценка), кольца по торцам, клеммная коробка
+  // сбоку и гибкий кабель к коробке подключения (socket, data/elektrika.js)
+  const AX = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+  for (const fn of V_FANS) {
+    const g = sub(VN(fn.floor), INFO.fan(fn)), a = AX[fn.axis] || AX.z, C = Wv(fn.floor, [fn.x, fn.y, fn.z]), R = fn.d / 20 * FAN_K;
+    const at = k => [C[0] + a[0] * k, C[1] + a[1] * k, C[2] + a[2] * k];
+    seg(g, at(-fn.len / 2), at(fn.len / 2), R, MAT.fan, 28);
+    for (const s of [-1, 1]) seg(g, at(s * fn.len / 2), at(s * (fn.len / 2 - 1.6)), R * 1.04, MAT.valve, 28);
+    const sk = SOCKETS.find(s => s.id === fn.socket);
+    if (sk) {
+      const sp = [sk.x, sk.y, zW(sk.floor, sk.z)], kk = (sp[0] - C[0]) * a[0] + (sp[1] - C[1]) * a[1] + (sp[2] - C[2]) * a[2];
+      const side = unit([sp[0] - C[0] - a[0] * kk, sp[1] - C[1] - a[1] * kk, sp[2] - C[2] - a[2] * kk]) || [1, 0, 0];
+      const B = [C[0] + side[0] * (R + 3), C[1] + side[1] * (R + 3), C[2] + side[2] * (R + 3)];
+      boxAt(g, B[0] - 3, B[0] + 3, B[1] - 3, B[1] + 3, B[2] - 4, B[2] + 4, MAT.fan);
+      const nw = wallNormal(sk) || [0, 1];
+      seg(g, [B[0] + side[0] * 3, B[1] + side[1] * 3, B[2]], [sp[0] + nw[0] * 3, sp[1] + nw[1] * 3, sp[2]], .5, MAT.cord, 6);
+    }
+    vlab(fn.floor, `Вентилятор ${fn.id}`, [fn.x - 30, fn.y + 30, C[2] + fn.len / 2 + 15]);
+  }
+  // обратные клапаны: короткий оцинкованный цилиндр чуть шире воздуховода
+  for (const v of V_VALVES) {
+    const g = sub(VN(v.floor), INFO.valve(v)), a = AX[v.axis] || AX.x, C = Wv(v.floor, [v.x, v.y, v.z]);
+    seg(g, [C[0] - a[0] * 5, C[1] - a[1] * 5, C[2] - a[2] * 5], [C[0] + a[0] * 5, C[1] + a[1] * 5, C[2] + a[2] * 5], v.d / 20 * 1.14, MAT.valve, 20);
+    vlab(v.floor, v.id, [v.x + 18, v.y + 18, C[2] + 14]);
+  }
+  // отверстия в фасаде: фланец на стене изнутри, тёмная гильза в толще стены (толщина условная — T)
+  for (const o of V_OUTLETS) {
+    const g = sub(VN(o.floor), INFO.outlet(o)), z = zW(o.floor, o.z), r = o.d / 20;
+    seg(g, [o.x, o.y + 1, z], [o.x, o.y, z], r + 2.2, MAT.duct, 24);
+    seg(g, [o.x, o.y, z], [o.x, o.y - T + .5, z], r, MAT.slot, 20);
+  }
+  // наружные решётки на фасаде: круглая рамка и жалюзи — видны с улицы (вид «С улицы», прогулка до улицы)
+  for (const q of V_OUT) {
+    const o = V_OUTLETS.find(x => x.id === q.outlet), g = sub(VN(q.floor), INFO.outsideGrille(q, o)), z = zW(q.floor, q.z);
+    const rr = (o ? o.d : 110) / 20 + 3;
+    seg(g, [q.x, q.y, z], [q.x, q.y - 1.2, z], rr, MAT.grille, 24);
+    for (let k = -2; k <= 2; k++) {
+      const dz = k * rr * .36, half = Math.sqrt(Math.max(0, rr * rr - dz * dz)) * .82;
+      boxAt(g, q.x - half, q.x + half, q.y - 2.4, q.y - 1.2, z + dz - .5, z + dz + .6, MAT.slot);
+    }
+  }
+  if (V_OUT.length) {
+    const fl = V_OUT[0].floor, xs = V_OUT.map(q => q.x), sys = V_SYS.find(s => (s.outlets || []).includes(V_OUT[0].outlet));
+    vlab(fl, `${V_OUT.map(q => q.outlet).join(', ')} — выход ${sys ? sys.mark : 'вытяжки'}`, [(Math.min(...xs) + Math.max(...xs)) / 2, V_OUT[0].y - 40, zW(fl, V_OUT[0].z) + 30]);
+  }
+  // подпись системы — на самом длинном горизонтальном участке каждого этажа
+  for (const fl of [1, 2]) {
+    let best = null, bl = 0;
+    for (const d of V_DUCTS.filter(q => q.floor === fl)) for (let i = 1; i < d.points.length; i++) {
+      const A = d.points[i - 1], B = d.points[i], L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+      if (L > bl && Math.abs(B[2] - A[2]) < 1) { bl = L; best = { d, M: [A[0] + (B[0] - A[0]) * .3, A[1] + (B[1] - A[1]) * .3, zW(fl, A[2])] }; }   // 0,3 — не на решётке в середине
+    }
+    if (best) vlab(fl, `${MARK(best.d.sys)} · вытяжка`, [best.M[0], best.M[1] + 20, best.M[2] - 22]);
   }
 }

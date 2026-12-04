@@ -1,16 +1,18 @@
 /* Расчёт электрики для эскиза: мощность групп и фаз, ток, оценка одновременной нагрузки, длины кабелей
    по трассам, падение напряжения. Без 3D — используется сайтом, альбомом документов (docs/) и тестом.
-   Данные — data/elektrika.js и оборудование. Это оценка для обсуждения; группы, аппараты и сечения
-   подтверждает проектировщик. */
+   Данные — data/elektrika.js и потребители: оборудование, приборы ВК, камеры, вентилятор ВВ1 (data/ventilyaciya.js).
+   Это оценка для обсуждения; группы, аппараты и сечения подтверждает проектировщик. */
 import { supply, groups, points, panel, panelInput, wiring, lines, lightLines } from '../data/elektrika.js';
 import { barLine, counterTop, equipment } from '../data/oborudovanie.js';
 import { guestBar } from '../data/mebel.js';
 import { fixtures } from '../data/santehnika.js';
 import { cameras } from '../data/bezopasnost.js';
+import { fans } from '../data/ventilyaciya.js';
 import { H1 } from './geometry.js';
 
-// всё, что может стоять в src у розетки: оборудование, приборы ВК, камеры видеонаблюдения (этап 7)
-export const CONSUMERS = [...barLine.items, ...counterTop, ...equipment, ...fixtures, ...cameras];
+// всё, что может стоять в src у розетки: оборудование, приборы ВК, камеры видеонаблюдения (этап 7),
+// вентиляторы (этап 8: ВВ1 — через коробку подключения kind 'box')
+export const CONSUMERS = [...barLine.items, ...counterTop, ...equipment, ...fixtures, ...cameras, ...fans];
 const kwOf = id => {
   if (id === 'витрина') return guestBar.vitrine.power || 0;
   const it = CONSUMERS.find(i => i.id === id);
@@ -24,10 +26,15 @@ const nameOf = id => {
 const r2 = v => Math.round(v * 100) / 100;
 const r1 = v => Math.round(v * 10) / 10;
 
+/* SOCKETS — все точки питания групп (type 'socket'): розетки и коробки подключения (kind 'box', у них нет гнёзд).
+   Гнёзда (TOTAL.outlets, OUTLET_SPEC, GROUPS[].outlets) считаются без коробок; коробки — BOXES и TOTAL.boxes. */
 export const SOCKETS = points.filter(p => p.type === 'socket').map(p => ({
   ...p, kw: r2((p.src || []).reduce((s, id) => s + kwOf(id), 0) + (p.load || 0)),
   users: (p.src || []).map(nameOf),
 }));
+const isBox = s => s.kind === 'box';
+const nOf = s => isBox(s) ? 0 : (s.n || 1);           // гнёзд в точке
+export const BOXES = SOCKETS.filter(isBox);
 export const LIGHTS = points.filter(p => p.type === 'light');
 export const LIGHT_IDS = (() => { const n = LIGHTS.map(l => Number(l.id.slice(1))).sort((a, b) => a - b); return n.length ? `Л${n[0]}–Л${n.at(-1)}${n.length < n.at(-1) - n[0] + 1 ? ` (${n.length} шт.)` : ''}` : '—'; })();
 export const SWITCHES = points.filter(p => p.type === 'switch');
@@ -193,7 +200,7 @@ export const GROUPS = groups.map(g => {
   const iz = (wiring.iz || {})[S] || 0;                // допустимый длительный ток кабеля, А
   return { ...g, code, cable: `${wiring.mark || 'кабель'} ${g.cable || '3×2,5'}`, section: S, iz, lenM, du, cos,
     sockets: socks, lightsN: lights.length, duLen, kw, demand, amps, ampsDemand: r1(demand * 1000 / (supply.voltage * cos)), rating,
-    outlets: socks.reduce((s, x) => s + (x.n || 1), 0), spares: socks.reduce((s, x) => s + (x.spare || 0), 0) };
+    outlets: socks.reduce((s, x) => s + nOf(x), 0), spares: socks.reduce((s, x) => s + (x.spare || 0), 0) };
 });
 
 export const PHASES = ['L1', 'L2', 'L3'].map(ph => {
@@ -208,16 +215,18 @@ export const TOTAL = {
   kw: r2(GROUPS.reduce((s, g) => s + g.kw, 0)),
   demand: r2(GROUPS.reduce((s, g) => s + g.demand, 0)),
   limit: supply.phases * supply.kwPerPhase,
-  outlets: SOCKETS.reduce((s, x) => s + (x.n || 1), 0),
+  outlets: SOCKETS.reduce((s, x) => s + nOf(x), 0),
   spares: SOCKETS.reduce((s, x) => s + (x.spare || 0), 0),
+  boxes: BOXES.length,
   lights: LIGHTS.length,
   lightKw: r2(LIGHTS.reduce((s, l) => s + (l.power || 0), 0) / 1000),
   cableM: GROUPS.reduce((s, g) => s + g.lenM, 0),
   cableBySection: GROUPS.reduce((m, g) => { if (g.lenM) m[g.section] = (m[g.section] || 0) + g.lenM; return m; }, {}),
 };
 TOTAL.kc = TOTAL.kw ? r2(TOTAL.demand / TOTAL.kw) : 0;
-/* гнёзда по строкам спецификации ЭМ: сумма должна равняться TOTAL.outlets (проверяет тест) */
-const outletsOf = f => SOCKETS.filter(f).reduce((s, x) => s + (x.n || 1), 0);
+/* гнёзда по строкам спецификации ЭМ: сумма должна равняться TOTAL.outlets (проверяет тест); коробки kind 'box' —
+   не гнёзда, в спецификацию идут отдельной строкой по BOXES (TOTAL.boxes) */
+const outletsOf = f => SOCKETS.filter(s => !isBox(s) && f(s)).reduce((s, x) => s + nOf(x), 0);
 export const OUTLET_SPEC = {
   open: outletsOf(s => !s.ip44 && s.kind !== 'power' && !['counter', 'table', 'outside'].includes(s.mount)),   // обычные открытой установки
   ip44: outletsOf(s => s.ip44),
